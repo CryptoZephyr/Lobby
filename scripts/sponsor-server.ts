@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import pino from 'pino';
 import { connect } from './lab.js';
 import { sponsor } from './sponsor-fee.js';
-import { NETWORK_ID } from './net.js';
+import { NETWORK_ID, CONFIG } from './net.js';
 
 const d = JSON.parse(readFileSync(new URL(`../deployments/${NETWORK_ID}.json`, import.meta.url), 'utf8'));
 const allowed = new Set<string>([d.humans, d.appA, d.appB].map((a: string) => a.toLowerCase()));
@@ -17,6 +17,15 @@ const startedAt = new Date().toISOString();
 // The wallet syncs in the background; the port is open at once (hosts expect a quick bind) and
 // /sponsor answers 503 until the wallet is ready. No compiled contracts are needed: the sponsor never
 // proves contract circuits.
+process.on('unhandledRejection', (e: any) => logger.error(`unhandled: ${String(e?.message ?? e).slice(0, 300)}`));
+process.on('uncaughtException', (e: any) => logger.error(`uncaught: ${String(e?.message ?? e).slice(0, 300)}`));
+// Startup self-test: log whether this host can open the node and indexer WebSockets.
+for (const url of [CONFIG.node, CONFIG.indexerWsUrl]) {
+  const t = Date.now();
+  const ws = new (globalThis as any).WebSocket(url, url.includes('graphql') ? ['graphql-transport-ws'] : undefined);
+  ws.onopen = () => { logger.info(`selftest ws open ${url} in ${Date.now() - t}ms (node ${process.version})`); ws.close(); };
+  ws.onerror = (e: any) => logger.error(`selftest ws error ${url}: ${e?.message ?? e?.error?.message ?? 'unknown'}`);
+}
 let op: Awaited<ReturnType<typeof connect>> | undefined;
 let syncError = '';
 connect({ zkConfigPath: process.env['ZK_CONFIG_PATH'] ?? '/tmp', storeName: 'questlayer-sponsor' })
