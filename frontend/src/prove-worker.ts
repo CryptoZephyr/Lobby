@@ -21,3 +21,6 @@ self.onmessage = async (e: MessageEvent) => {
     (self as any).postMessage({ ok: false, error: String(err?.message ?? err) });
   }
 };
+// The WASM module loads with top-level await; messages sent before it finishes would be dropped,
+// so the worker announces when it is ready and the page waits for that before sending the job.
+(self as any).postMessage({ ready: true });

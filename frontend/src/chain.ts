@@ -109,9 +109,12 @@ const circuitName = (loc: string) => loc.replace(/^contract:[0-9a-f]+\//, '').re
 function proveInWorker(preimage: Uint8Array, _loc: string, material: unknown, binding?: bigint): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./prove-worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e) => { worker.terminate(); e.data.ok ? resolve(new Uint8Array(e.data.proof)) : reject(new Error(e.data.error)); };
+    worker.onmessage = (e) => {
+      if (e.data.ready) return worker.postMessage({ preimage, material, binding: binding === undefined ? undefined : String(binding) });
+      worker.terminate();
+      e.data.ok ? resolve(new Uint8Array(e.data.proof)) : reject(new Error(e.data.error));
+    };
     worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || 'prover worker failed')); };
-    worker.postMessage({ preimage, material, binding: binding === undefined ? undefined : String(binding) });
   });
 }
 export type Log = (msg: string) => void;
