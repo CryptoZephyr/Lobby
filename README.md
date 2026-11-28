@@ -12,6 +12,13 @@ Quest and airdrop campaigns pay bots. Hop flagged 10,253 Sybil addresses, LayerZ
 
 Midnight lets us check "one real person" with zero-knowledge proofs and keep everything else private.
 
+## Try it
+
+- App: https://quest-layer-nine.vercel.app (Midnight Preview; connect 1AM and an Ethereum wallet)
+- Fee sponsor: https://quest-layer-sponsor.onrender.com/health (free tier: it sleeps when idle; the app wakes it on load, about 15 s)
+
+Enrolling needs an Ethereum address in the accepted snapshot. The demo snapshot holds 256 real Coinbase Verified Account holders plus a few SYNTHETIC test addresses, so ask us to add yours (`npm run add-address`) if you want to enroll live.
+
 ## How it works
 
 ```
@@ -78,6 +85,7 @@ See `deployments/preview.json`.
 | Browser, real frontend in Chromium: enroll via wallet prover, sponsored | pass. Proof 55 to 60s |
 | Browser: quest proved inside the page (Web Worker WASM), sponsored | pass. recordQuest 2.3s + completeQuest 48.0s, completed on chain |
 | Browser, fully on-device: enroll and quest both proved in the page, sponsored | pass. Enroll 583.6s, quest 1.7s + 44.8s. No prover ever saw the secret |
+| Live: public site (Vercel) + hosted sponsor (Render free tier), quest proved in the browser | pass. 2.1s + 45.8s proof, sponsored and submitted 18s later, completed on chain |
 | Simulator tests (`npm test`) | 18 of 18 |
 
 ## Honest limits
@@ -90,6 +98,7 @@ See `deployments/preview.json`.
 - Proving: on-device WASM is single-threaded here, at about 10 minutes for enroll and 47 seconds per quest. A wallet or remote prover is about 10 times faster but sees the witnesses, including the secret. The app defaults to the wallet prover for the one-time enrollment and to on-device proving for quests, and lets the user change both.
 - Reward recipient addresses are public. Use a fresh address to keep quest income apart from your main wallet.
 - The sponsor service has a contract allowlist and a per-IP rate limit. A real deployment would also need per-member budgets.
+- The hosted sponsor runs on a free 512 MB instance, too small to prove its own DUST spends, so it sends them to 1AM's hosted proof server. That server sees the sponsor wallet's DUST spend (never user secrets: quest proofs are made in the browser). The sponsor uses its own wallet, funded only for fees, and restores from a saved snapshot so a cold start takes seconds instead of a full chain sync.
 
 ## Run it
 
