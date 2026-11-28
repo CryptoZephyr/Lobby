@@ -91,8 +91,13 @@ await page.addInitScript(`(() => {
 await page.route('https://indexer.preview.midnight.network/**', async (route: any) => {
   const req = route.request();
   if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' } });
-  const r = await fetch(req.url(), { method: req.method(), headers: { 'content-type': 'application/json' }, body: req.postData() ?? undefined });
-  return route.fulfill({ status: r.status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: Buffer.from(await r.arrayBuffer()) });
+  for (let i = 0; i < 4; i++) {
+    try {
+      const r = await fetch(req.url(), { method: req.method(), headers: { 'content-type': 'application/json' }, body: req.postData() ?? undefined });
+      return await route.fulfill({ status: r.status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: Buffer.from(await r.arrayBuffer()) });
+    } catch { await new Promise((res) => setTimeout(res, 1500 * (i + 1))); }
+  }
+  return route.abort().catch(() => {});
 });
 const t0 = Date.now();
 const logText = () => page.locator('.log').innerText();
