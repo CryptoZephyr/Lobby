@@ -77,6 +77,7 @@ See `deployments/preview.json`.
 | Quest proved on-device with WASM | pass. Proof 46.9s |
 | Browser, real frontend in Chromium: enroll via wallet prover, sponsored | pass. Proof 55 to 60s |
 | Browser: quest proved inside the page (Web Worker WASM), sponsored | pass. recordQuest 2.3s + completeQuest 48.0s, completed on chain |
+| Browser, fully on-device: enroll and quest both proved in the page, sponsored | pass. Enroll 583.6s, quest 1.7s + 44.8s. No prover ever saw the secret |
 | Simulator tests (`npm test`) | 18 of 18 |
 
 ## Honest limits
