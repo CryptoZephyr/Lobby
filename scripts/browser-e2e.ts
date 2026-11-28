@@ -19,6 +19,7 @@ const { chromium } = createRequire(import.meta.url)(process.env['PLAYWRIGHT_PATH
 const arg = (n: string, dflt: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : dflt; };
 const prover = arg('--prover', 'wallet');
 const questProver = arg('--quest-prover', 'device');
+const siteUrl = arg('--url', 'http://localhost:4173/');
 const evm = JSON.parse(readFileSync(arg('--evm', '.demo-evm-3.json'), 'utf8')) as { key: `0x${string}`; address: string };
 const account = privateKeyToAccount(evm.key);
 const shots = arg('--shots', 'logs');
@@ -30,7 +31,7 @@ const U = await startWallet('C');
 const s: any = await U.wallet.waitForSyncedState();
 console.log(`wallet ${U.address}`);
 
-const server = spawn('npx', ['vite', 'preview', '--config', 'frontend/vite.config.ts', '--port', '4173', '--strictPort'], { stdio: 'pipe', detached: true });
+const server = siteUrl.includes('localhost') ? spawn('npx', ['vite', 'preview', '--config', 'frontend/vite.config.ts', '--port', '4173', '--strictPort'], { stdio: 'pipe', detached: true }) : undefined;
 await new Promise((r) => setTimeout(r, 4000));
 
 const browser = await chromium.launch();
@@ -113,7 +114,7 @@ const waitLog = async (re: RegExp, ms: number) => {
 };
 let ok = true;
 try {
-  await page.goto('http://localhost:4173/');
+  await page.goto(siteUrl);
   await page.getByText('Verified humans').waitFor();
   await page.getByRole('button', { name: /Connect Test wallet/ }).click();
   await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
@@ -128,9 +129,10 @@ try {
   await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
   console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   await page.locator('select').nth(1).selectOption(questProver);
-  await page.locator('.quest').first().getByRole('button', { name: 'Complete quest' }).click();
+  const open = page.locator('.quest').filter({ has: page.getByRole('button', { name: 'Complete quest' }) }).first();
+  await open.getByRole('button', { name: 'Complete quest' }).click();
   await waitLog(/quest sent/i, 20 * 60_000);
-  await page.locator('.quest').first().getByText('Completed').waitFor({ timeout: 300_000 });
+  await page.waitForFunction(() => document.querySelectorAll('.quest .pill.ok').length >= 2, null, { timeout: 300_000 });
   await page.screenshot({ path: `${shots}/e2e-3-quest.png`, fullPage: true });
   console.log(`quest done after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } catch (e: any) {
@@ -141,6 +143,6 @@ try {
 console.log(`PAGE LOG:\n${await logText()}`);
 console.log(ok ? 'BROWSER E2E PASS' : 'BROWSER E2E FAIL');
 await browser.close();
-try { process.kill(-server.pid!); } catch { server.kill(); }
+if (server) { try { process.kill(-server.pid!); } catch { server.kill(); } }
 await U.stop();
 process.exit(ok ? 0 : 1);
