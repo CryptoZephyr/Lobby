@@ -6,7 +6,8 @@ import { unshieldedToken } from '@midnight-ntwrk/midnight-js-protocol/v9';
 import { connect, step } from './lab.js';
 import { chain, saveDeployment, saveOperatorSecrets } from './chain.js';
 import { zkPath } from '../src/contracts.js';
-import { loadSnapshot, hex, fromHex, id32 } from '../src/identity.js';
+import { hex, fromHex, id32, rootHex } from '../src/identity.js';
+import { loadSnapshot } from '../src/snapshot-file.js';
 
 const extraArg = process.argv.indexOf('--extra');
 const extra = extraArg > 0 ? process.argv[extraArg + 1].split(',').filter(Boolean) : [];
@@ -23,14 +24,14 @@ let humans = '';
 const c = chain(lab.providers, () => humans);
 const admin = { adminSecret: randomBytes(32) }, ownerA = { ownerSecret: randomBytes(32) }, ownerB = { ownerSecret: randomBytes(32) };
 saveOperatorSecrets({ admin: hex(admin.adminSecret), ownerA: hex(ownerA.ownerSecret), ownerB: hex(ownerB.ownerSecret) });
-logger.info(`snapshot: ${meta.addresses.length} real Coinbase Verified Account holders + ${extra.length} SYNTHETIC, root ${hex(snap.root)}`);
+logger.info(`snapshot: ${meta.addresses.length} real Coinbase Verified Account holders + ${extra.length} SYNTHETIC, root ${rootHex(snap.root)}`);
 
 const ok = (r: { ok: boolean }) => { if (!r.ok) { logger.error('stopping'); process.exit(1); } };
 let appA = '', appB = '';
 ok(await step(logger, 'deploy Humans', async () => { humans = await c.deployHumans(admin); logger.info(`humans ${humans}`); }));
 ok(await step(logger, 'deploy quest app A', async () => { appA = await c.deployApp(ownerA, humans); logger.info(`appA ${appA}`); }));
 ok(await step(logger, 'deploy quest app B', async () => { appB = await c.deployApp(ownerB, humans); logger.info(`appB ${appB}`); }));
-const save = () => saveDeployment({ humans, appA, appB, snapshotRoot: hex(snap.root), rewardColor: NIGHT,
+const save = () => saveDeployment({ humans, appA, appB, snapshotRoot: rootHex(snap.root), rewardColor: NIGHT,
   quests: { A: { ...QUESTS.A, reward: String(QUESTS.A.reward), max: String(QUESTS.A.max) }, B: { ...QUESTS.B, reward: String(QUESTS.B.reward), max: String(QUESTS.B.max) }, syntheticSnapshotAddresses: extra } });
 save();
 ok(await step(logger, 'add snapshot root', () => c.humans(humans, 'addRoot', admin, [snap.root])));

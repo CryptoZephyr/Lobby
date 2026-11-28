@@ -14,7 +14,7 @@ import CompactStandardLibrary;
 // H(quest, secret, questId). Different quests give unlinkable nullifiers.
 
 export sealed ledger admin: Bytes<32>;
-export ledger snapshotRoots: Set<Bytes<32>>;   // accepted snapshot roots, rotatable by the admin
+export ledger snapshotRoots: Set<Field>;   // accepted snapshot roots, rotatable by the admin
 export ledger apps: Set<Bytes<32>>;            // app contracts allowed to record quests
 export ledger enrollNullifiers: Set<Bytes<32>>;
 export ledger enrolled: HistoricMerkleTree<20, Bytes<32>>;
@@ -28,11 +28,12 @@ witness userSecret(): Bytes<32>;
 export pure circuit adminOf(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:admin:v1"), sk]);
 }
-export pure circuit leafOf(addr: Bytes<20>): Bytes<32> {
-  return persistentHash<Bytes<32>>(Bytes[...pad(12, "vh:leaf:v1"), ...addr]);
+// Snapshot tree hashes use Poseidon (transientHash): about 20x cheaper in-circuit than SHA-256.
+export pure circuit leafOf(addr: Bytes<20>): Field {
+  return transientHash<Vector<2, Field>>([1 as Field, addr as Field]);
 }
-export pure circuit nodeOf(l: Bytes<32>, r: Bytes<32>): Bytes<32> {
-  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "vh:node:v1"), l, r]);
+export pure circuit nodeOf(l: Field, r: Field): Field {
+  return transientHash<Vector<3, Field>>([2 as Field, l, r]);
 }
 export pure circuit enrollNullifierOf(addr: Bytes<20>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:enroll:v1"), Bytes[...pad(12, ""), ...addr]]);
@@ -49,7 +50,7 @@ export pure circuit eip191Digest(m: Bytes<32>): Bytes<32> {
   const p: Bytes<27> = pad(27, "Ethereum Signed Message:\n32");
   return keccak256<Bytes<60>>(Bytes[0x19, ...p, ...m]);
 }
-circuit rootFrom(leaf: Bytes<32>, siblings: Vector<20, Bytes<32>>, isRight: Vector<20, Boolean>): Bytes<32> {
+circuit rootFrom(leaf: Field, siblings: Vector<20, Field>, isRight: Vector<20, Boolean>): Field {
   return fold((acc, sib, right) => right ? nodeOf(sib, acc) : nodeOf(acc, sib), leaf, siblings, isRight);
 }
 
@@ -60,11 +61,11 @@ constructor() {
 circuit requireAdmin(): [] {
   assert(adminOf(adminSecret()) == admin, "Only admin");
 }
-export circuit addRoot(root: Bytes<32>): [] {
+export circuit addRoot(root: Field): [] {
   requireAdmin();
   snapshotRoots.insert(disclose(root));
 }
-export circuit removeRoot(root: Bytes<32>): [] {
+export circuit removeRoot(root: Field): [] {
   requireAdmin();
   snapshotRoots.remove(disclose(root));
 }
@@ -79,7 +80,7 @@ export circuit removeApp(app: Bytes<32>): [] {
 
 // The snapshot root used is disclosed, but every address in that snapshot shares it.
 export circuit enroll(sig: Secp256k1EcdsaSignature, pk: Secp256k1Point,
-                      siblings: Vector<20, Bytes<32>>, isRight: Vector<20, Boolean>): [] {
+                      siblings: Vector<20, Field>, isRight: Vector<20, Boolean>): [] {
   const commitment = commitmentOf(userSecret());
   const msg = enrollMessageOf(commitment, kernel.self().bytes);
   assert(secp256k1EcdsaVerify(eip191Digest(msg), sig, pk), "Bad signature");

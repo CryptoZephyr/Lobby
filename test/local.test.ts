@@ -3,7 +3,8 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { randomBytes } from 'node:crypto';
 import { privateKeyToAccount } from 'viem/accounts';
 import { humansModule, appModule, humansWitnesses, appWitnesses, zkPath, hp, ap } from '../src/contracts.js';
-import { loadSnapshot, Snapshot, newKey, hex, fromHex, addrBytes, enrollArgs, id32 } from '../src/identity.js';
+import {Snapshot, newKey, hex, fromHex, addrBytes, enrollArgs, id32 } from '../src/identity.js';
+import { loadSnapshot } from '../src/snapshot-file.js';
 import { World } from './sim.js';
 
 // SYNTHETIC keys appended to the real Coinbase snapshot: we control no attested address.

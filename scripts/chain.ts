@@ -6,6 +6,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONFIG, NETWORK_ID } from './net.js';
+import { localProofProvider } from '../src/local-prover.js';
 import { readLedger } from './lab.js';
 import { CompiledHumans, CompiledQuestApp, humansModule, appModule, zkPath } from '../src/contracts.js';
 
@@ -39,14 +40,22 @@ export const combinedZk = (a: string, b: string) => {
   }) as any;
 };
 
-export function chain(pr: any, humansAddr = () => '') {
+const PARAMS = process.env['ZK_PARAMS_DIR'] ?? '/tmp/claude-0/zk-params';
+export const proveLog: { loc: string; ms: number }[] = [];
+const fileParams = async (k: number) => new Uint8Array(readFileSync(resolve(PARAMS, `bls_midnight_2p${k}`)));
+
+/** prover 'server' uses the proof server; 'local' proves in-process with the WASM prover. */
+export function chain(pr: any, humansAddr = () => '', prover: 'server' | 'local' = 'server') {
+  const proofFor = (zk: any) => prover === 'local'
+    ? localProofProvider(zk, fileParams, (loc, ms) => proveLog.push({ loc, ms }))
+    : httpClientProofProvider(CONFIG.proofServer, zk);
   const humansProv = () => {
     const zk = new NodeZkConfigProvider<string>(zkPath('humans'));
-    return { ...pr, zkConfigProvider: zk, proofProvider: httpClientProofProvider(CONFIG.proofServer, zk) };
+    return { ...pr, zkConfigProvider: zk, proofProvider: proofFor(zk) };
   };
   const appProv = () => {
     const zk = combinedZk(zkPath('questapp'), zkPath('humans'));
-    return { ...pr, zkConfigProvider: zk, proofProvider: httpClientProofProvider(CONFIG.proofServer, zk),
+    return { ...pr, zkConfigProvider: zk, proofProvider: proofFor(zk),
       contractModuleProvider: { resolve: (a: string) => (a === humansAddr() ? async () => humansModule : undefined) } };
   };
   const setPS = (addr: string, ps: unknown) => pr.privateStateProvider.forContract(addr).set('ps', ps);
