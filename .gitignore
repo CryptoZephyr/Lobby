@@ -1,0 +1,9 @@
+node_modules/
+.env
+.wallet-cache/
+midnight-level-db/
+**/managed/
+logs/
+*.log
+dist/
+.operator.json

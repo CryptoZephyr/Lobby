@@ -1,0 +1,108 @@
+pragma language_version >= 0.20;
+
+import CompactStandardLibrary;
+
+// Humans: the shared identity layer.
+//
+// Enroll (once, heavy proof): the user proves an EIP-191 signature from an Ethereum address that is in an
+// accepted snapshot of Coinbase Verified Account holders. Only two things reach the ledger: an enroll
+// nullifier (stops the same address enrolling twice) and a member commitment H(member, secret).
+// The address itself never appears.
+//
+// Quest (many times, light proof): an allowlisted app contract proves in its own circuit that the user's
+// commitment is in the enrolled tree, then calls recordQuest with the tree root and a quest nullifier
+// H(quest, secret, questId). Different quests give unlinkable nullifiers.
+
+export sealed ledger admin: Bytes<32>;
+export ledger snapshotRoots: Set<Bytes<32>>;   // accepted snapshot roots, rotatable by the admin
+export ledger apps: Set<Bytes<32>>;            // app contracts allowed to record quests
+export ledger enrollNullifiers: Set<Bytes<32>>;
+export ledger enrolled: HistoricMerkleTree<20, Bytes<32>>;
+export ledger questNullifiers: Set<Bytes<32>>;
+export ledger enrollments: Counter;
+export ledger completions: Counter;
+
+witness adminSecret(): Bytes<32>;
+witness userSecret(): Bytes<32>;
+
+export pure circuit adminOf(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:admin:v1"), sk]);
+}
+export pure circuit leafOf(addr: Bytes<20>): Bytes<32> {
+  return persistentHash<Bytes<32>>(Bytes[...pad(12, "vh:leaf:v1"), ...addr]);
+}
+export pure circuit nodeOf(l: Bytes<32>, r: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "vh:node:v1"), l, r]);
+}
+export pure circuit enrollNullifierOf(addr: Bytes<20>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:enroll:v1"), Bytes[...pad(12, ""), ...addr]]);
+}
+export pure circuit commitmentOf(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:member:v1"), sk]);
+}
+// What the Ethereum wallet signs. It binds the signature to this commitment (so a stolen signature cannot
+// enroll someone else's secret) and to this contract (so it cannot be replayed on another deployment).
+export pure circuit enrollMessageOf(commitment: Bytes<32>, self: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "humans:enroll-msg:v2"), commitment, self]);
+}
+export pure circuit eip191Digest(m: Bytes<32>): Bytes<32> {
+  const p: Bytes<27> = pad(27, "Ethereum Signed Message:\n32");
+  return keccak256<Bytes<60>>(Bytes[0x19, ...p, ...m]);
+}
+circuit rootFrom(leaf: Bytes<32>, siblings: Vector<20, Bytes<32>>, isRight: Vector<20, Boolean>): Bytes<32> {
+  return fold((acc, sib, right) => right ? nodeOf(sib, acc) : nodeOf(acc, sib), leaf, siblings, isRight);
+}
+
+constructor() {
+  admin = disclose(adminOf(adminSecret()));
+}
+
+circuit requireAdmin(): [] {
+  assert(adminOf(adminSecret()) == admin, "Only admin");
+}
+export circuit addRoot(root: Bytes<32>): [] {
+  requireAdmin();
+  snapshotRoots.insert(disclose(root));
+}
+export circuit removeRoot(root: Bytes<32>): [] {
+  requireAdmin();
+  snapshotRoots.remove(disclose(root));
+}
+export circuit addApp(app: Bytes<32>): [] {
+  requireAdmin();
+  apps.insert(disclose(app));
+}
+export circuit removeApp(app: Bytes<32>): [] {
+  requireAdmin();
+  apps.remove(disclose(app));
+}
+
+// The snapshot root used is disclosed, but every address in that snapshot shares it.
+export circuit enroll(sig: Secp256k1EcdsaSignature, pk: Secp256k1Point,
+                      siblings: Vector<20, Bytes<32>>, isRight: Vector<20, Boolean>): [] {
+  const commitment = commitmentOf(userSecret());
+  const msg = enrollMessageOf(commitment, kernel.self().bytes);
+  assert(secp256k1EcdsaVerify(eip191Digest(msg), sig, pk), "Bad signature");
+  const addr = secp256k1EthereumAddress(pk);
+  const root = disclose(rootFrom(leafOf(addr), siblings, isRight));
+  assert(snapshotRoots.member(root), "Address not in an accepted snapshot");
+  const en = disclose(enrollNullifierOf(addr));
+  assert(!enrollNullifiers.member(en), "Address already enrolled");
+  enrollNullifiers.insert(en);
+  enrolled.insert(disclose(commitment));
+  enrollments.increment(1);
+}
+
+// Called only by allowlisted app contracts. No witnesses here: the app did the membership proof.
+// Any root the enrolled tree has ever had is accepted, so new enrollments do not break pending proofs.
+export circuit recordQuest(root: MerkleTreeDigest, nullifier: Bytes<32>): [] {
+  const c = kernel.caller();
+  assert(c.is_some, "No caller");
+  assert(c.value.is_left, "Caller is not a contract");
+  assert(apps.member(c.value.left.bytes), "App not allowlisted");
+  assert(enrolled.checkRoot(disclose(root)), "Not an enrolled member");
+  const nul = disclose(nullifier);
+  assert(!questNullifiers.member(nul), "Quest already completed by this member");
+  questNullifiers.insert(nul);
+  completions.increment(1);
+}

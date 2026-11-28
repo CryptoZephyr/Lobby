@@ -1,0 +1,101 @@
+pragma language_version >= 0.20;
+
+import CompactStandardLibrary;
+
+// A quest app. Each app deploys its own copy, funds quests with any unshielded token (tNIGHT or its own),
+// and pays a fixed reward to every verified human who completes a quest, once per enrolled member.
+//
+// The membership proof runs here, against the Humans contract's enrolled tree. Humans checks the root
+// and burns the quest nullifier. Quest ids are namespaced by this contract's address, so one app can
+// never use up another app's quest.
+
+contract Humans {
+  circuit recordQuest(root: MerkleTreeDigest, nullifier: Bytes<32>): [];
+}
+
+struct Quest {
+  color: Bytes<32>;      // reward token
+  reward: Uint<128>;     // paid per completion
+  remaining: Uint<64>;   // completions left; the reward cap for the campaign
+  active: Boolean;
+}
+
+export sealed ledger owner: Bytes<32>;
+export sealed ledger humans: Humans;
+export ledger quests: Map<Bytes<32>, Quest>;
+export ledger completions: Counter;
+
+witness ownerSecret(): Bytes<32>;
+witness userSecret(): Bytes<32>;
+// Path into the Humans contract's enrolled tree, computed off-chain from its public ledger.
+witness memberPath(leaf: Bytes<32>): MerkleTreePath<20, Bytes<32>>;
+
+export pure circuit ownerOf(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "questapp:owner:v1"), sk]);
+}
+export pure circuit commitmentOf(sk: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<2, Bytes<32>>>([pad(32, "humans:member:v1"), sk]);
+}
+export pure circuit questIdOf(app: Bytes<32>, localId: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "questapp:quest-id:v1"), app, localId]);
+}
+export pure circuit questNullifierOf(sk: Bytes<32>, questId: Bytes<32>): Bytes<32> {
+  return persistentHash<Vector<3, Bytes<32>>>([pad(32, "humans:quest:v1"), sk, questId]);
+}
+
+constructor(h: Humans) {
+  owner = disclose(ownerOf(ownerSecret()));
+  humans = disclose(h);
+}
+
+circuit requireOwner(): [] {
+  assert(ownerOf(ownerSecret()) == owner, "Only owner");
+}
+
+// Creates a quest and pulls its full budget (reward * maxClaims) into the contract in the same call.
+export circuit createQuest(localId: Bytes<32>, color: Bytes<32>, reward: Uint<64>, maxClaims: Uint<64>): [] {
+  requireOwner();
+  const id = disclose(localId);
+  assert(!quests.member(id), "Quest exists");
+  assert(reward > 0 && maxClaims > 0, "Empty quest");
+  receiveUnshielded(disclose(color), disclose(reward * maxClaims) as Uint<128>);
+  quests.insert(id, Quest { color: disclose(color), reward: disclose(reward) as Uint<128>,
+                            remaining: disclose(maxClaims), active: true });
+}
+
+// Stops new completions. Unclaimed budget can then be withdrawn.
+export circuit closeQuest(localId: Bytes<32>): [] {
+  requireOwner();
+  const id = disclose(localId);
+  assert(quests.member(id), "No such quest");
+  const q = quests.lookup(id);
+  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: q.remaining, active: false });
+}
+
+export circuit withdraw(color: Bytes<32>, amount: Uint<128>, to: UserAddress): [] {
+  requireOwner();
+  assert(unshieldedBalanceGte(disclose(color), disclose(amount)), "Insufficient balance");
+  sendUnshielded(disclose(color), disclose(amount), right<ContractAddress, UserAddress>(disclose(to)));
+}
+
+// The user proves membership privately; the reward goes to any address they choose (a fresh one keeps
+// their quest history apart from their main wallet).
+export circuit completeQuest(localId: Bytes<32>, recipient: UserAddress): [] {
+  const id = disclose(localId);
+  assert(quests.member(id), "No such quest");
+  const q = quests.lookup(id);
+  assert(q.active, "Quest closed");
+  assert(q.remaining > 0, "Quest fully claimed");
+
+  const sk = userSecret();
+  const leaf = commitmentOf(sk);
+  const path = memberPath(leaf);
+  assert(path.leaf == leaf, "Path is for a different leaf");
+  const root = disclose(merkleTreePathRoot<20, Bytes<32>>(path));
+  const nul = disclose(questNullifierOf(sk, questIdOf(kernel.self().bytes, id)));
+  humans.recordQuest(root, nul);
+
+  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: (q.remaining - 1) as Uint<64>, active: true });
+  sendUnshielded(q.color, q.reward, right<ContractAddress, UserAddress>(disclose(recipient)));
+  completions.increment(1);
+}
