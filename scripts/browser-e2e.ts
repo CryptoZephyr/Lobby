@@ -127,7 +127,7 @@ try {
   writeFileSync(secretFile, JSON.stringify({ s: await page.evaluate(() => localStorage.getItem('questlayer:userSecret')) }), { mode: 0o600 });
   await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
   console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
-  await page.locator('select').first().selectOption(questProver);
+  await page.locator('select').nth(1).selectOption(questProver);
   await page.locator('.quest').first().getByRole('button', { name: 'Complete quest' }).click();
   await waitLog(/quest sent/i, 20 * 60_000);
   await page.locator('.quest').first().getByText('Completed').waitFor({ timeout: 300_000 });

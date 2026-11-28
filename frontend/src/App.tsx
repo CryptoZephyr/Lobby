@@ -18,6 +18,9 @@ export default function App() {
   const [w, setW] = useState<MidnightWallet>();
   const [evm, setEvm] = useState<string>();
   const [secret, setSecret] = useState<Uint8Array | undefined>(loadSecret());
+  // Enroll is a big circuit (minutes on one CPU core), done once: default to the wallet prover.
+  // Quests repeat and are small: default to proving on this device so the secret never leaves.
+  const [enrollMode, setEnrollMode] = useState<ProverMode>('wallet');
   const [mode, setMode] = useState<ProverMode>('device');
   const [fee, setFee] = useState<'sponsor' | 'self'>(SPONSOR_URL ? 'sponsor' : 'self');
   const [busy, setBusy] = useState<string>();
@@ -69,7 +72,7 @@ export default function App() {
       const sig = await (window as any).ethereum.request({ method: 'personal_sign', params: ['0x' + hex(msg).slice(2), evm] });
       const { sig: rs, pk } = await sigArgs(sig, msg);
       const p = snap.path(evm);
-      const r = await runCall({ w, d, kind: 'humans', contract: d.humans, circuitId: 'enroll', ps: { userSecret: s }, args: [rs, pk, p.siblings, p.isRight], mode, fee, log: say });
+      const r = await runCall({ w, d, kind: 'humans', contract: d.humans, circuitId: 'enroll', ps: { userSecret: s }, args: [rs, pk, p.siblings, p.isRight], mode: enrollMode, fee, log: say });
       say(`enrollment sent (proof ${(r.proveMs / 1000).toFixed(1)}s). Waiting for the block...`, 'ok');
     } catch (e) { say(errText(e), 'err'); }
     finally { setBusy(undefined); }
@@ -147,10 +150,16 @@ export default function App() {
       </section>
 
       <section className="card settings">
-        <label>Proving
+        <label>Enrollment proof (once)
+          <select value={enrollMode} onChange={(e) => setEnrollMode(e.target.value as ProverMode)}>
+            <option value="wallet">Wallet prover, about 1 min (the prover sees your secret once)</option>
+            <option value="device">On this device, about 10 min (secret never leaves)</option>
+          </select>
+        </label>
+        <label>Quest proofs
           <select value={mode} onChange={(e) => setMode(e.target.value as ProverMode)}>
-            <option value="device">On this device (secret never leaves)</option>
-            <option value="wallet">Wallet prover (faster on phones, prover sees the secret)</option>
+            <option value="device">On this device, about 50 s (secret never leaves)</option>
+            <option value="wallet">Wallet prover, a few seconds (prover sees your secret)</option>
           </select>
         </label>
         <label>Fees

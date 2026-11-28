@@ -75,6 +75,8 @@ See `deployments/preview.json`.
 | Root rotation: admin adds a new root, a new address enrolls | pass |
 | Enroll proved on-device with WASM (no proof server) | pass. Proof 601s, single thread |
 | Quest proved on-device with WASM | pass. Proof 46.9s |
+| Browser, real frontend in Chromium: enroll via wallet prover, sponsored | pass. Proof 55 to 60s |
+| Browser: quest proved inside the page (Web Worker WASM), sponsored | pass. recordQuest 2.3s + completeQuest 48.0s, completed on chain |
 | Simulator tests (`npm test`) | 18 of 18 |
 
 ## Honest limits
@@ -84,7 +86,7 @@ See `deployments/preview.json`.
 - Enrollment is visible as an event (one more member), and early anonymity sets are small. Quests are unlinkable to each other, but with few members timing can narrow things down.
 - Coinbase allows up to 3 addresses per account, so one person can enroll up to 3 times. It's a cap, not strict one-person-one-member.
 - Apps are trusted to be the allowlisted contract code. The admin allowlists contract addresses.
-- Proving: on-device WASM is single-threaded here, at about 10 minutes for enroll and 47 seconds per quest. A wallet or remote prover is about 10 times faster but sees the witnesses, including the secret. The app lets the user choose.
+- Proving: on-device WASM is single-threaded here, at about 10 minutes for enroll and 47 seconds per quest. A wallet or remote prover is about 10 times faster but sees the witnesses, including the secret. The app defaults to the wallet prover for the one-time enrollment and to on-device proving for quests, and lets the user change both.
 - Reward recipient addresses are public. Use a fresh address to keep quest income apart from your main wallet.
 - The sponsor service has a contract allowlist and a per-IP rate limit. A real deployment would also need per-member budgets.
 
