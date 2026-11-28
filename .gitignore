@@ -16,3 +16,5 @@ frontend/public/deployment.json
 frontend/public/snapshot.json
 frontend/dist/
 .demo-evm-3.json
+.demo-evm-*.json
+*.secret

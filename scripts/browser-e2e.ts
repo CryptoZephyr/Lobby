@@ -2,7 +2,7 @@
 // (DApp Connector v4 shape) and forwards to a Node wallet with no NIGHT and no DUST; window.ethereum is a
 // SYNTHETIC key. The sponsor server must be running (npm run sponsor) and the site built with
 // VITE_SPONSOR_URL=http://localhost:8787. Usage: npm run e2e:browser -- [--prover device|wallet] [--evm .demo-evm-3.json]
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { toHex, fromHex } from '@midnight-ntwrk/midnight-js-utils';
@@ -22,6 +22,9 @@ const questProver = arg('--quest-prover', 'device');
 const evm = JSON.parse(readFileSync(arg('--evm', '.demo-evm-3.json'), 'utf8')) as { key: `0x${string}`; address: string };
 const account = privateKeyToAccount(evm.key);
 const shots = arg('--shots', 'logs');
+// The member secret normally lives in the page's localStorage; the harness keeps it between runs.
+const secretFile = `${arg('--evm', '.demo-evm-3.json')}.secret`;
+const savedSecret = existsSync(secretFile) ? JSON.parse(readFileSync(secretFile, 'utf8')).s : null;
 
 const U = await startWallet('C');
 const s: any = await U.wallet.waitForSyncedState();
@@ -32,6 +35,7 @@ await new Promise((r) => setTimeout(r, 4000));
 
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1100, height: 1300 } });
+page.on('crash', () => console.log('[page CRASHED]'));
 page.on('console', (m: any) => { if (m.type() === 'error') console.log(`[page error] ${m.text().slice(0, 300)}`); });
 const ttl = () => new Date(Date.now() + 30 * 60_000);
 // Like a real wallet prover, but key material comes from the compiled contracts on disk.
@@ -58,6 +62,7 @@ await page.exposeFunction('__mn', async (method: string, payload: any) => {
   }
   throw new Error(`unknown ${method}`);
 });
+if (savedSecret) await page.addInitScript(`localStorage.setItem('questlayer:userSecret', ${JSON.stringify(savedSecret)})`);
 // Passed as a string: tsx would inject __name helpers into a function, which do not exist in the page.
 await page.addInitScript(`(() => {
   const addr = ${JSON.stringify(evm.address)};
@@ -81,11 +86,24 @@ await page.addInitScript(`(() => {
   } };
 })();`);
 
+// Sandbox only: this container's egress proxy sometimes drops CORS preflights to the indexer (the real
+// indexer answers access-control-allow-origin: *), so indexer HTTP calls go through Node here.
+await page.route('https://indexer.preview.midnight.network/**', async (route: any) => {
+  const req = route.request();
+  if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, GET, OPTIONS' } });
+  const r = await fetch(req.url(), { method: req.method(), headers: { 'content-type': 'application/json' }, body: req.postData() ?? undefined });
+  return route.fulfill({ status: r.status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' }, body: Buffer.from(await r.arrayBuffer()) });
+});
 const t0 = Date.now();
 const logText = () => page.locator('.log').innerText();
 const waitLog = async (re: RegExp, ms: number) => {
   const end = Date.now() + ms;
-  while (Date.now() < end) { const t = await logText(); if (re.test(t)) return t; await page.waitForTimeout(2000); }
+  while (Date.now() < end) {
+    const t = await logText(); if (re.test(t)) return t;
+    const errs = await page.locator('.log .err').allInnerTexts();
+    if (errs.length) throw new Error(`page reported: ${errs[0]}`);
+    await page.waitForTimeout(2000);
+  }
   throw new Error(`timed out waiting for ${re}; log:\n${await logText()}`);
 };
 let ok = true;
@@ -97,14 +115,16 @@ try {
   await page.locator('select').first().selectOption(prover);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${shots}/e2e-1-connected.png` });
-  await page.getByRole('button', { name: 'Enroll' }).click();
-  await waitLog(/enrollment sent|sponsor refused|Error|error/i, 40 * 60_000);
+  const already = await page.getByText("You're enrolled on this device.").isVisible();
+  if (!already) await page.getByRole('button', { name: 'Enroll' }).click();
+  if (!already) await waitLog(/enrollment sent/i, 40 * 60_000);
   await page.getByText("You're enrolled on this device.").waitFor({ timeout: 300_000 });
+  writeFileSync(secretFile, JSON.stringify({ s: await page.evaluate(() => localStorage.getItem('questlayer:userSecret')) }), { mode: 0o600 });
   await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
   console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   await page.locator('select').first().selectOption(questProver);
   await page.locator('.quest').first().getByRole('button', { name: 'Complete quest' }).click();
-  await waitLog(/quest sent|sponsor refused/i, 20 * 60_000);
+  await waitLog(/quest sent/i, 20 * 60_000);
   await page.locator('.quest').first().getByText('Completed').waitFor({ timeout: 300_000 });
   await page.screenshot({ path: `${shots}/e2e-3-quest.png`, fullPage: true });
   console.log(`quest done after ${((Date.now() - t0) / 1000).toFixed(0)}s`);

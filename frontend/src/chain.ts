@@ -8,7 +8,7 @@ import { FetchZkConfigProvider } from '@midnight-ntwrk/midnight-js-fetch-zk-conf
 import { MidnightBech32m, ShieldedCoinPublicKey, ShieldedEncryptionPublicKey, UnshieldedAddress } from '@midnightntwrk/wallet-sdk-address-format';
 import * as humansModule from '../../contracts/managed/humans/contract/index.js';
 import * as appModule from '../../contracts/managed/questapp/contract/index.js';
-import { localProofProvider } from '../../src/local-prover.js';
+import { localProofProvider, keyMaterial } from '../../src/local-prover.js';
 import { memoryPrivateState } from './private-state';
 
 export { humansModule, appModule };
@@ -103,14 +103,25 @@ const getParams = (k: number) => {
 };
 
 export type ProverMode = 'device' | 'wallet';
+const circuitName = (loc: string) => loc.replace(/^contract:[0-9a-f]+\//, '').replace(/\?.*$/, '');
+
+/** One Web Worker per proof, terminated afterwards (frees WASM memory, keeps the page responsive). */
+function proveInWorker(preimage: Uint8Array, _loc: string, material: unknown, binding?: bigint): Promise<Uint8Array> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(new URL('./prove-worker.ts', import.meta.url), { type: 'module' });
+    worker.onmessage = (e) => { worker.terminate(); e.data.ok ? resolve(new Uint8Array(e.data.proof)) : reject(new Error(e.data.error)); };
+    worker.onerror = (e) => { worker.terminate(); reject(new Error(e.message || 'prover worker failed')); };
+    worker.postMessage({ preimage, material, binding: binding === undefined ? undefined : String(binding) });
+  });
+}
 export type Log = (msg: string) => void;
 
 function providers(w: MidnightWallet, kind: 'humans' | 'app', d: Deployment, mode: ProverMode, log: Log) {
   const parts = kind === 'humans' ? [zk('humans')] : [zk('questapp'), zk('humans')];
   const zkc = parts.length === 1 ? parts[0] : combined(parts[0], parts[1]);
   const proofProvider = mode === 'device'
-    ? localProofProvider(parts, getParams, (loc, ms) => log(`proved ${loc} on this device in ${(ms / 1000).toFixed(1)}s`))
-    : walletProofProvider(w, zkc, log);
+    ? localProofProvider(parts, getParams, (loc, ms) => log(`proved ${circuitName(loc)} on this device in ${(ms / 1000).toFixed(1)}s`), proveInWorker)
+    : walletProofProvider(w, parts, log);
   return {
     publicDataProvider: publicData(),
     privateStateProvider: memoryPrivateState(),
@@ -123,16 +134,18 @@ function providers(w: MidnightWallet, kind: 'humans' | 'app', d: Deployment, mod
 }
 
 /** Proving through the wallet's own prover (1AM proves on its server: it sees the witnesses). */
-function walletProofProvider(w: MidnightWallet, zkc: any, log: Log) {
+function walletProofProvider(w: MidnightWallet, parts: any[], log: Log) {
   let inner: any;
   return {
     supportedEras: ['v9'],
     async proveTx(tx: any, cfg?: any) {
       if (!inner) {
-        const { createProofProviderFromHandlers, zkConfigToProvingKeyMaterial } = await import('@midnight-ntwrk/midnight-js-types');
+        const { createProofProviderFromHandlers } = await import('@midnight-ntwrk/midnight-js-types');
         const { Transaction, CostModel } = await import('@midnight-ntwrk/midnight-js-protocol/v9');
-        const km = { lookupKey: async (loc: string) => { const c = await zkc.get(loc); return c ? zkConfigToProvingKeyMaterial(c) : undefined; }, getParams };
-        const pp = await w.api.getProvingProvider(km);
+        const km = keyMaterial(parts, getParams);
+        const wp = await w.api.getProvingProvider(km);
+        // Ledger v9 also asks the provider for key material; DApp Connector wallets expose only check/prove.
+        const pp = { check: wp.check.bind(wp), prove: wp.prove.bind(wp), lookupKey: km.lookupKey, getParams };
         inner = createProofProviderFromHandlers({ v8: undefined, v9: (t: any) => { log('proving with the wallet prover'); return t.deserialize({ v9: Transaction }).prove(pp, CostModel.initialCostModel()); } } as any);
       }
       return inner.proveTx(tx, cfg);
