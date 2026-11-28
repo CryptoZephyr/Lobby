@@ -18,7 +18,8 @@
     "prove-local": "NODE_USE_ENV_PROXY=1 tsx scripts/prove-local.ts",
     "web:build": "bash scripts/build-web.sh",
     "web:dev": "bash scripts/build-web.sh --no-build && vite --config frontend/vite.config.ts",
-    "e2e:browser": "NODE_USE_ENV_PROXY=1 tsx scripts/browser-e2e.ts"
+    "e2e:browser": "NODE_USE_ENV_PROXY=1 tsx scripts/browser-e2e.ts",
+    "send": "NODE_USE_ENV_PROXY=1 tsx scripts/send.ts"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "^0.21.0",

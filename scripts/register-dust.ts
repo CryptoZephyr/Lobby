@@ -10,7 +10,7 @@ import { startWallet } from './wallet.js';
 const statusOnly = process.argv.includes('--status');
 const SYNC_TIMEOUT_MS = Number(process.env['SYNC_TIMEOUT_MS'] ?? 90 * 60_000);
 
-const { wallet, keystore, stop } = await startWallet();
+const { wallet, keystore, stop } = await startWallet(process.env['WALLET_NAME'] ?? 'A');
 console.log(`Network ${NETWORK_ID}. Wallet: ${keystore.getBech32Address()}`);
 
 const timer = setInterval(async () => {

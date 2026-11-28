@@ -24,6 +24,7 @@ export default function App() {
   const [mode, setMode] = useState<ProverMode>('device');
   const [fee, setFee] = useState<'sponsor' | 'self'>(SPONSOR_URL ? 'sponsor' : 'self');
   const [busy, setBusy] = useState<string>();
+  const [sponsorState, setSponsorState] = useState<'off' | 'waking' | 'ready' | 'down'>(SPONSOR_URL ? 'waking' : 'off');
   const [log, setLog] = useState<Line[]>([]);
   const say = useCallback((msg: string, kind?: Line['kind']) => setLog((l) => [{ t: new Date().toLocaleTimeString(), msg, kind }, ...l].slice(0, 60)), []);
 
@@ -39,6 +40,40 @@ export default function App() {
     setTimeout(() => clearInterval(t), 8000);
     return () => clearInterval(t);
   }, [say]);
+
+  // The sponsor runs on a free host that sleeps when idle: wake it on page load and poll until ready.
+  useEffect(() => {
+    if (!SPONSOR_URL) return;
+    let stop = false;
+    const poll = async (n: number) => {
+      try {
+        const j = await (await fetch(`${SPONSOR_URL}/health`)).json();
+        if (j.ok) return !stop && setSponsorState('ready');
+      } catch { /* host still starting */ }
+      if (stop) return;
+      if (n > 60) { setSponsorState('down'); setFee('self'); return; }
+      setTimeout(() => poll(n + 1), 5000);
+    };
+    poll(0);
+    return () => { stop = true; };
+  }, []);
+
+  // The sponsor runs on a free host that sleeps when idle: wake it on page load and poll until ready.
+  useEffect(() => {
+    if (!SPONSOR_URL) return;
+    let stop = false;
+    const poll = async (n: number) => {
+      try {
+        const j = await (await fetch(`${SPONSOR_URL}/health`)).json();
+        if (j.ok) { if (!stop) setSponsorState('ready'); return; }
+      } catch { /* host still starting */ }
+      if (stop) return;
+      if (n > 60) { setSponsorState('down'); setFee('self'); return; }
+      setTimeout(() => poll(n + 1), 5000);
+    };
+    poll(0);
+    return () => { stop = true; };
+  }, []);
 
   const refresh = useCallback(async () => { if (d) setLed(await readLedgers(d)); }, [d]);
   useEffect(() => { refresh().catch((e) => say(`indexer: ${errText(e)}`, 'err')); const t = setInterval(() => refresh().catch(() => {}), 10_000); return () => clearInterval(t); }, [refresh, say]);
@@ -164,7 +199,7 @@ export default function App() {
         </label>
         <label>Fees
           <select value={fee} onChange={(e) => setFee(e.target.value as any)}>
-            {SPONSOR_URL && <option value="sponsor">Sponsored (you need no NIGHT or DUST)</option>}
+            {SPONSOR_URL && <option value="sponsor" disabled={sponsorState === 'down'}>Sponsored (you need no NIGHT or DUST){sponsorState === 'waking' ? ', waking up...' : sponsorState === 'down' ? ', unavailable' : ''}</option>}
             <option value="self">Pay with my own DUST</option>
           </select>
         </label>
