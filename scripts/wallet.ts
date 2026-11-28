@@ -57,7 +57,10 @@ export async function startWallet(name = 'A') {
   const configuration = {
     networkId: NETWORK_ID,
     indexerClientConnection: { indexerHttpUrl: CONFIG.indexerHttpUrl, indexerWsUrl: CONFIG.indexerWsUrl },
-    provingServerUrl: new URL(CONFIG.proofServer),
+    // WALLET_PROVER=wasm proves the wallet's own parts (DUST spends) in-process, for hosts with no proof server.
+    ...(process.env['WALLET_PROVER'] === 'wasm'
+      ? { provers: { v9: { kind: 'wasm' as const } } }
+      : { provingServerUrl: new URL(CONFIG.proofServer) }),
     relayURL: new URL(CONFIG.node),
     txHistoryStorage: new InMemoryTransactionHistoryStorage(WalletEntrySchema, mergeWalletEntries),
     costParameters: { additionalFeeOverhead: 300_000_000_000_000n, feeBlocksMargin: 5 },
