@@ -20,4 +20,4 @@ cp "deployments/$NET.json" "$P/deployment.json"
 node -e "
 const fs=require('fs');const s=JSON.parse(fs.readFileSync('src/snapshot.json'));const d=JSON.parse(fs.readFileSync('deployments/$NET.json'));
 fs.writeFileSync('$P/snapshot.json',JSON.stringify({fetchedAt:s.fetchedAt,source:s.source,schema:s.schema,attester:s.attester,addresses:s.addresses,extra:d.quests.syntheticSnapshotAddresses||[]}));"
-if [[ "${1:-}" != "--no-build" ]]; then npx vite build --config frontend/vite.config.ts; fi
+if [[ "${1:-}" != "--no-build" ]]; then npx vite build --config frontend/vite.config.ts && cp frontend/vercel.json frontend/dist/vercel.json; fi

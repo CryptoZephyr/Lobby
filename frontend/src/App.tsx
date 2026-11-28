@@ -92,8 +92,12 @@ export default function App() {
     if (!eth) return say('no Ethereum wallet found in this browser', 'err');
     const [a] = await eth.request({ method: 'eth_requestAccounts' });
     setEvm(a);
-    say(snap?.has(a) ? `${short(a)} is in the Coinbase verified snapshot` : `${short(a)} is not in the current snapshot`, snap?.has(a) ? 'ok' : 'err');
   }
+  // Check the address once both it and the snapshot are loaded (the snapshot can arrive after the wallet).
+  useEffect(() => {
+    if (!evm || !snap) return;
+    say(snap.has(evm) ? `${short(evm)} is in the Coinbase verified snapshot` : `${short(evm)} is not in the current snapshot, so it can't enroll`, snap.has(evm) ? 'ok' : 'err');
+  }, [evm, snap, say]);
 
   async function enroll() {
     if (!w || !d || !snap || !evm) return;
