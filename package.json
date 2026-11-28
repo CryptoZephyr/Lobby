@@ -12,7 +12,13 @@
     "dust": "NODE_USE_ENV_PROXY=1 tsx scripts/register-dust.ts",
     "deploy": "NODE_USE_ENV_PROXY=1 tsx scripts/deploy.ts",
     "demo": "NODE_USE_ENV_PROXY=1 tsx scripts/demo.ts",
-    "snapshot": "NODE_USE_ENV_PROXY=1 tsx src/fetch-snapshot.ts"
+    "snapshot": "NODE_USE_ENV_PROXY=1 tsx src/fetch-snapshot.ts",
+    "add-address": "NODE_USE_ENV_PROXY=1 tsx scripts/add-demo-address.ts",
+    "sponsor": "NODE_USE_ENV_PROXY=1 tsx scripts/sponsor-server.ts",
+    "prove-local": "NODE_USE_ENV_PROXY=1 tsx scripts/prove-local.ts",
+    "web:build": "bash scripts/build-web.sh",
+    "web:dev": "bash scripts/build-web.sh --no-build && vite --config frontend/vite.config.ts",
+    "e2e:browser": "NODE_USE_ENV_PROXY=1 tsx scripts/browser-e2e.ts"
   },
   "dependencies": {
     "@midnight-ntwrk/compact-runtime": "^0.21.0",

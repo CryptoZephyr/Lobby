@@ -3,7 +3,7 @@
 // circuits, so they match the circuit bit for bit.
 import { privateKeyToAccount, generatePrivateKey } from 'viem/accounts';
 import { hexToBytes, recoverPublicKey, hashMessage, bytesToHex, parseSignature } from 'viem';
-import { hp } from './contracts.js';
+import { pureCircuits as hp } from '../contracts/managed/humans/contract/index.js';
 
 export const DEPTH = 20;
 export const hex = (b: Uint8Array) => '0x' + Buffer.from(b).toString('hex');

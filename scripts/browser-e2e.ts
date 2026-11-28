@@ -1,0 +1,121 @@
+// Browser end-to-end test of the real frontend in Chromium. A test wallet is injected as window.midnight
+// (DApp Connector v4 shape) and forwards to a Node wallet with no NIGHT and no DUST; window.ethereum is a
+// SYNTHETIC key. The sponsor server must be running (npm run sponsor) and the site built with
+// VITE_SPONSOR_URL=http://localhost:8787. Usage: npm run e2e:browser -- [--prover device|wallet] [--evm .demo-evm-3.json]
+import { readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+import { toHex, fromHex } from '@midnight-ntwrk/midnight-js-utils';
+import { httpClientProvingProvider } from '@midnight-ntwrk/midnight-js-http-client-proof-provider';
+import { privateKeyToAccount } from 'viem/accounts';
+import { startWallet } from './wallet.js';
+import { ZKConfigRegistry } from '@midnight-ntwrk/midnight-js-types';
+import { NodeZkConfigProvider } from '@midnight-ntwrk/midnight-js-node-zk-config-provider';
+import { zkPath } from '../src/contracts.js';
+import { CONFIG, NETWORK_ID } from './net.js';
+
+// Playwright is preinstalled globally in this environment; resolve it at runtime.
+const { chromium } = createRequire(import.meta.url)(process.env['PLAYWRIGHT_PATH'] ?? 'playwright');
+const arg = (n: string, dflt: string) => { const i = process.argv.indexOf(n); return i > 0 ? process.argv[i + 1] : dflt; };
+const prover = arg('--prover', 'wallet');
+const questProver = arg('--quest-prover', 'device');
+const evm = JSON.parse(readFileSync(arg('--evm', '.demo-evm-3.json'), 'utf8')) as { key: `0x${string}`; address: string };
+const account = privateKeyToAccount(evm.key);
+const shots = arg('--shots', 'logs');
+
+const U = await startWallet('C');
+const s: any = await U.wallet.waitForSyncedState();
+console.log(`wallet ${U.address}`);
+
+const server = spawn('npx', ['vite', 'preview', '--config', 'frontend/vite.config.ts', '--port', '4173', '--strictPort'], { stdio: 'pipe', detached: true });
+await new Promise((r) => setTimeout(r, 4000));
+
+const browser = await chromium.launch();
+const page = await browser.newPage({ viewport: { width: 1100, height: 1300 } });
+page.on('console', (m: any) => { if (m.type() === 'error') console.log(`[page error] ${m.text().slice(0, 300)}`); });
+const ttl = () => new Date(Date.now() + 30 * 60_000);
+// Like a real wallet prover, but key material comes from the compiled contracts on disk.
+const pp = httpClientProvingProvider(CONFIG.proofServer, new ZKConfigRegistry([new NodeZkConfigProvider<string>(zkPath('humans')), new NodeZkConfigProvider<string>(zkPath('questapp'))]) as any);
+
+await page.exposeFunction('__mn', async (method: string, payload: any) => {
+  switch (method) {
+    case 'shielded': {
+      const st: any = await U.wallet.waitForSyncedState();
+      return { coin: st.shielded.coinPublicKey.toHexString(), enc: st.shielded.encryptionPublicKey.toHexString() };
+    }
+    case 'unshielded': return U.address;
+    case 'balance': {
+      const handle = U.wallet.adoptTransaction(fromHex(payload.tx), 'Unbound');
+      const kinds = payload.payFees ? ['shielded', 'unshielded', 'dust'] : ['shielded', 'unshielded'];
+      const recipe = await U.wallet.balanceUnboundTransaction(handle, { ttl: ttl(), tokenKindsToBalance: kinds } as any);
+      const signed = await U.wallet.signRecipe(recipe, (p: any) => U.keystore.signDataAsync(p));
+      return toHex((await U.wallet.finalizeRecipe(signed)).serialize());
+    }
+    case 'submit': return String(await U.wallet.submitTransaction(U.wallet.adoptTransaction(fromHex(payload.tx), 'Finalized')));
+    case 'check': return (await (pp as any).check(Uint8Array.from(payload.pre), payload.loc)).map((x: any) => (x === undefined ? null : String(x)));
+    case 'prove': return Array.from(await (pp as any).prove(Uint8Array.from(payload.pre), payload.loc, payload.b ? BigInt(payload.b) : undefined));
+    case 'evmSign': return account.signMessage({ message: { raw: fromHex(payload.msg.replace(/^0x/, '')) } });
+  }
+  throw new Error(`unknown ${method}`);
+});
+// Passed as a string: tsx would inject __name helpers into a function, which do not exist in the page.
+await page.addInitScript(`(() => {
+  const addr = ${JSON.stringify(evm.address)};
+  const call = (m, p) => window.__mn(m, p);
+  const api = {
+    getConfiguration: async () => ({ indexerUri: '', networkId: 'preview' }),
+    getShieldedAddresses: async () => { const k = await call('shielded'); return { shieldedAddress: '', shieldedCoinPublicKey: k.coin, shieldedEncryptionPublicKey: k.enc }; },
+    getUnshieldedAddress: async () => ({ unshieldedAddress: await call('unshielded') }),
+    balanceUnsealedTransaction: async (tx, o) => ({ tx: await call('balance', { tx, payFees: (o && o.payFees !== undefined) ? o.payFees : true }) }),
+    submitTransaction: async (tx) => { await call('submit', { tx }); },
+    getProvingProvider: async () => ({
+      check: async (pre, loc) => (await call('check', { pre: Array.from(pre), loc })).map((x) => (x === null ? undefined : BigInt(x))),
+      prove: async (pre, loc, b) => Uint8Array.from(await call('prove', { pre: Array.from(pre), loc, b: b === undefined ? undefined : String(b) })),
+    }),
+  };
+  window.midnight = { 'e2e-test-wallet': { name: 'Test wallet', icon: '', apiVersion: '4.0.0', rdns: 'test', connect: async () => api } };
+  window.ethereum = { request: async ({ method, params }) => {
+    if (method === 'eth_requestAccounts') return [addr];
+    if (method === 'personal_sign') return call('evmSign', { msg: params[0] });
+    throw new Error(method);
+  } };
+})();`);
+
+const t0 = Date.now();
+const logText = () => page.locator('.log').innerText();
+const waitLog = async (re: RegExp, ms: number) => {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { const t = await logText(); if (re.test(t)) return t; await page.waitForTimeout(2000); }
+  throw new Error(`timed out waiting for ${re}; log:\n${await logText()}`);
+};
+let ok = true;
+try {
+  await page.goto('http://localhost:4173/');
+  await page.getByText('Verified humans').waitFor();
+  await page.getByRole('button', { name: /Connect Test wallet/ }).click();
+  await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
+  await page.locator('select').first().selectOption(prover);
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: `${shots}/e2e-1-connected.png` });
+  await page.getByRole('button', { name: 'Enroll' }).click();
+  await waitLog(/enrollment sent|sponsor refused|Error|error/i, 40 * 60_000);
+  await page.getByText("You're enrolled on this device.").waitFor({ timeout: 300_000 });
+  await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
+  console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  await page.locator('select').first().selectOption(questProver);
+  await page.locator('.quest').first().getByRole('button', { name: 'Complete quest' }).click();
+  await waitLog(/quest sent|sponsor refused/i, 20 * 60_000);
+  await page.locator('.quest').first().getByText('Completed').waitFor({ timeout: 300_000 });
+  await page.screenshot({ path: `${shots}/e2e-3-quest.png`, fullPage: true });
+  console.log(`quest done after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+} catch (e: any) {
+  ok = false;
+  console.log(`FAILED: ${e.message}`);
+  await page.screenshot({ path: `${shots}/e2e-fail.png`, fullPage: true });
+}
+console.log(`PAGE LOG:\n${await logText()}`);
+console.log(ok ? 'BROWSER E2E PASS' : 'BROWSER E2E FAIL');
+await browser.close();
+try { process.kill(-server.pid!); } catch { server.kill(); }
+await U.stop();
+process.exit(ok ? 0 : 1);

@@ -46,8 +46,8 @@ const fileParams = async (k: number) => new Uint8Array(readFileSync(resolve(PARA
 
 /** prover 'server' uses the proof server; 'local' proves in-process with the WASM prover. */
 export function chain(pr: any, humansAddr = () => '', prover: 'server' | 'local' = 'server') {
-  const proofFor = (zk: any) => prover === 'local'
-    ? localProofProvider(zk, fileParams, (loc, ms) => proveLog.push({ loc, ms }))
+  const proofFor = (zk: any, parts: any[] = [zk]) => prover === 'local'
+    ? localProofProvider(parts, fileParams, (loc, ms) => proveLog.push({ loc, ms }))
     : httpClientProofProvider(CONFIG.proofServer, zk);
   const humansProv = () => {
     const zk = new NodeZkConfigProvider<string>(zkPath('humans'));
@@ -55,7 +55,8 @@ export function chain(pr: any, humansAddr = () => '', prover: 'server' | 'local'
   };
   const appProv = () => {
     const zk = combinedZk(zkPath('questapp'), zkPath('humans'));
-    return { ...pr, zkConfigProvider: zk, proofProvider: proofFor(zk),
+    const parts = [new NodeZkConfigProvider<string>(zkPath('questapp')), new NodeZkConfigProvider<string>(zkPath('humans'))];
+    return { ...pr, zkConfigProvider: zk, proofProvider: proofFor(zk, parts),
       contractModuleProvider: { resolve: (a: string) => (a === humansAddr() ? async () => humansModule : undefined) } };
   };
   const setPS = (addr: string, ps: unknown) => pr.privateStateProvider.forContract(addr).set('ps', ps);

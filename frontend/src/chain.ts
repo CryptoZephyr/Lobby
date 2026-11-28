@@ -78,12 +78,24 @@ const combined = (a: FetchZkConfigProvider<string>, b: FetchZkConfigProvider<str
   get(t, p) { const v = t[p]; if (typeof v !== 'function') return v;
     return async (...x: unknown[]) => { try { return await v.apply(t, x); } catch { return (b as any)[p](...x); } }; },
 }) as any;
-const zk = (name: string) => new FetchZkConfigProvider<string>(`${location.origin}/zk/${name}`, { verify: 'warn' } as any);
+/** fetch that transparently reassembles files the build split into 8 MB parts (see build-web.sh). */
+export async function chunkedFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const r = await fetch(input, init);
+  if (r.ok && !(r.headers.get('content-type') ?? '').includes('text/html')) return r;
+  const m = await fetch(`${url}.parts.json`);
+  if (!m.ok || (m.headers.get('content-type') ?? '').includes('text/html')) return r;
+  const { parts } = await m.json();
+  const bufs = await Promise.all(Array.from({ length: parts }, (_, i) =>
+    fetch(`${url}.part${String(i).padStart(3, '0')}`).then((x) => { if (!x.ok) throw new Error(`missing part ${i} of ${url}`); return x.arrayBuffer(); })));
+  return new Response(new Blob(bufs), { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+}
+const zk = (name: string) => new FetchZkConfigProvider<string>(`${location.origin}/zk/${name}`, { verify: 'warn', fetchFunc: chunkedFetch } as any);
 
 // Public parameters for the local prover, served from our own origin (Midnight's host sends no CORS headers).
 const paramsCache = new Map<number, Promise<Uint8Array>>();
 const getParams = (k: number) => {
-  if (!paramsCache.has(k)) paramsCache.set(k, fetch(`/zk-params/bls_midnight_2p${k}`).then(async (r) => {
+  if (!paramsCache.has(k)) paramsCache.set(k, chunkedFetch(`/zk-params/bls_midnight_2p${k}`).then(async (r) => {
     if (!r.ok) throw new Error(`params 2^${k} not available (${r.status})`);
     return new Uint8Array(await r.arrayBuffer());
   }));
@@ -94,9 +106,10 @@ export type ProverMode = 'device' | 'wallet';
 export type Log = (msg: string) => void;
 
 function providers(w: MidnightWallet, kind: 'humans' | 'app', d: Deployment, mode: ProverMode, log: Log) {
-  const zkc = kind === 'humans' ? zk('humans') : combined(zk('questapp'), zk('humans'));
+  const parts = kind === 'humans' ? [zk('humans')] : [zk('questapp'), zk('humans')];
+  const zkc = parts.length === 1 ? parts[0] : combined(parts[0], parts[1]);
   const proofProvider = mode === 'device'
-    ? localProofProvider(zkc, getParams, (loc, ms) => log(`proved ${loc} on this device in ${(ms / 1000).toFixed(1)}s`))
+    ? localProofProvider(parts, getParams, (loc, ms) => log(`proved ${loc} on this device in ${(ms / 1000).toFixed(1)}s`))
     : walletProofProvider(w, zkc, log);
   return {
     publicDataProvider: publicData(),
@@ -120,7 +133,7 @@ function walletProofProvider(w: MidnightWallet, zkc: any, log: Log) {
         const { Transaction, CostModel } = await import('@midnight-ntwrk/midnight-js-protocol/v9');
         const km = { lookupKey: async (loc: string) => { const c = await zkc.get(loc); return c ? zkConfigToProvingKeyMaterial(c) : undefined; }, getParams };
         const pp = await w.api.getProvingProvider(km);
-        inner = createProofProviderFromHandlers({ v9: (t: any) => { log('proving with the wallet prover'); return t.deserialize({ v9: Transaction }).prove(pp, CostModel.initialCostModel()); } } as any);
+        inner = createProofProviderFromHandlers({ v8: undefined, v9: (t: any) => { log('proving with the wallet prover'); return t.deserialize({ v9: Transaction }).prove(pp, CostModel.initialCostModel()); } } as any);
       }
       return inner.proveTx(tx, cfg);
     },
