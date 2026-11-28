@@ -16,6 +16,14 @@ type Snapshot = { address: string; shielded: string; unshielded: string; dust: s
 
 function loadSnapshot(name: string, address: string): Snapshot | undefined {
   const f = cacheFile(name);
+  // Hosts without a disk (free tiers) can pass the snapshot in WALLET_SNAPSHOT_B64; a newer file on disk wins.
+  const fromEnv = process.env['WALLET_SNAPSHOT_B64'];
+  if (!existsSync(f) && fromEnv) {
+    try {
+      const s = JSON.parse(Buffer.from(fromEnv, 'base64').toString('utf8')) as Snapshot;
+      if (s.address === address) return s;
+    } catch { /* ignore a bad value */ }
+  }
   if (process.env['NO_WALLET_CACHE'] === '1' || !existsSync(f)) return undefined;
   try {
     const s = JSON.parse(readFileSync(f, 'utf8')) as Snapshot;
