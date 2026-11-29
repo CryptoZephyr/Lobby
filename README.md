@@ -8,6 +8,8 @@ Live app: **https://lobbyhq.vercel.app** (Midnight Preview, test funds only)
 
 Demo video: **https://youtu.be/qqp7_89KKQw**
 
+Demo video: **https://youtu.be/qqp7_89KKQw**
+
 ## A guided tour
 
 ![How Lobby works in three steps](docs/diagrams/flow.svg)
