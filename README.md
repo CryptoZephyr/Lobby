@@ -6,12 +6,55 @@ Lobby is a front desk for quests on Midnight. You prove one time that you're a r
 
 Live app: **https://lobbyhq.vercel.app** (Midnight Preview, test funds only)
 
-## Try it in five minutes
+## A guided tour
 
-1. Install the [1AM wallet](https://1am.xyz), switch it to Preview, and open the app.
-2. On **Get stamped**, connect 1AM. If you have a Coinbase-verified Ethereum wallet on our guest list, connect it. If not, press **Use a demo pass**: a testnet stand-in that lets anyone run the whole flow. Then press **Get stamped** and wait about a minute.
-3. Open **Front Row**, enter the passphrase from the demo video, press **Check**, then **Claim reward**. Or open **Builders**, star this repo, and enter your GitHub username.
-4. Fees are on the house, so you don't need NIGHT or DUST.
+![How Lobby works in three steps](docs/diagrams/flow.svg)
+
+Five minutes, no NIGHT and no DUST needed. You need the [1AM wallet](https://1am.xyz) set to Preview. If you don't have a Coinbase-verified Ethereum wallet, the app has a demo pass for testnet.
+
+### 1. Open the app
+
+Go to https://lobbyhq.vercel.app. The home page shows your door stamp and live counts read straight from Midnight.
+
+![Lobby home page](docs/images/guide/01-home.png)
+
+### 2. Connect, then pick how to get in
+
+On **Get stamped**, connect 1AM. Then connect a Coinbase-verified Ethereum wallet, or press **Use a demo pass**.
+
+![Get stamped page, before connecting an Ethereum wallet](docs/images/guide/02-get-stamped.png)
+
+With a demo pass selected, all steps are ticked and **Get stamped** is ready. Press it and sign when asked. The proof takes about a minute, and the sponsor pays the fee.
+
+![Get stamped page with a demo pass ready](docs/images/guide/03-demo-pass.png)
+
+### 3. Pick a quest
+
+Open quests are posted on the letterboard, with their rewards and how many claims are left.
+
+![The letterboard of open quests](docs/images/guide/04-letterboard.png)
+
+### 4. Do it, check it, claim it
+
+Each room has its own page. **Builders** asks you to star this repo and enter your GitHub username. **Front Row** asks for the passphrase from the demo video. Press **Check**, then **Claim reward**. The claim proof is made inside your browser, which takes under a minute.
+
+![The Builders room page](docs/images/guide/05-room.png)
+
+When the claim lands, the room page shows **Done**. The panel at the bottom shows everything the room can see: counts, and "Nobody knows" for who claimed.
+
+![A finished claim in the Front Row room](docs/images/guide/06-claimed.png)
+
+### 5. Check your pocket
+
+Pocket shows what you've earned and lets you choose how proofs are made.
+
+![The Pocket page](docs/images/guide/07-pocket.png)
+
+### 6. Read how it works
+
+The in-app explainer covers the three steps, who sees what, and the limits.
+
+![The How it works page](docs/images/guide/08-how-it-works.png)
 
 Built for the Midnight Buildathon on Akindo, Wave 3.
 
@@ -33,6 +76,8 @@ Midnight can check "one real person" with a proof and keep everything else priva
 
 ## Who sees what
 
+![What nobody can link: the address and the stamp, and claims in different rooms](docs/diagrams/privacy.svg)
+
 | Who | Sees | Never sees |
 |---|---|---|
 | Anyone on Midnight | A stamp was added. A quest was claimed in a room. | Your Ethereum address. That two claims came from the same person. |
@@ -41,20 +86,9 @@ Midnight can check "one real person" with a proof and keep everything else priva
 
 ## How it works
 
-```
-Ethereum wallet ──signs once──┐
-                              ▼
-Coinbase guest list ──► Humans.enroll            heavy proof, once
- (Merkle root)          on chain: enroll marker + stamp commitment
-                              │
-          ┌───────────────────┴───────────────────┐
-          ▼                                       ▼
- QuestApp "Builders".completeQuest      QuestApp "Front Row".completeQuest   light proof, each quest
-   stamp is in the Humans tree            same, in another room
-   code is in the room's code tree        code from this room's batch
-   Humans.recordQuest(root, nullifier)    nullifier unlinkable to the other
-   pays from its vault                    pays from its vault
-```
+![What runs where: the browser, the sponsor and room service, the guest list, and the contracts on Midnight Preview](docs/diagrams/architecture.svg)
+
+The stamp is made once and the rest follows from it. A room's contract proves the stamp and the one-time code in a single proof and calls the Humans contract to record the quest. The guest list is built outside the chain from Coinbase's attestations, and only its Merkle root is published.
 
 - **Stamp.** The Ethereum wallet signs `H(commitment, humansContract)` with EIP-191. The Humans circuit verifies the secp256k1 signature and keccak256 in-circuit, recovers the address, and proves it's a leaf of an accepted guest-list root. On chain: `H(enroll, address)`, which stops one address enrolling twice, and the commitment `H(member, secret)` in a historic Merkle tree.
 - **Room codes.** A room derives a batch of one-time codes from a secret seed and publishes only the batch's Merkle root (`createQuest`, `setCodeRoot`). After checking the action, it gives that person their code and its Merkle path. Claiming proves the code is in the batch and burns a marker of it, so each code pays once.

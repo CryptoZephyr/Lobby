@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" width="1200" height="420" role="img" aria-label="What cannot be linked: the Ethereum address and the stamp, and the claims in two different rooms">
+  <defs>
+    <marker id="v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B3DF5"/></marker>
+  </defs>
+  <rect width="1200" height="420" fill="#ECEAF0"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="40" y="52" font-size="30" font-weight="700" fill="#1A1820">What nobody can link</text>
+
+    <rect x="40" y="150" width="250" height="120" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="64" y="192" font-size="22" font-weight="700" fill="#1A1820">Ethereum address</text>
+    <text x="64" y="222" font-size="17" fill="#55515E">Coinbase-verified.</text>
+    <text x="64" y="246" font-size="17" fill="#55515E">Never goes on chain.</text>
+
+    <rect x="410" y="150" width="230" height="120" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="434" y="192" font-size="22" font-weight="700" fill="#1A1820">Your stamp</text>
+    <text x="434" y="222" font-size="17" fill="#55515E">A random-looking code.</text>
+    <text x="434" y="246" font-size="17" fill="#55515E">Only you hold the secret.</text>
+
+    <rect x="760" y="76" width="380" height="100" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="784" y="116" font-size="22" font-weight="700" fill="#1A1820">Claim in Builders</text>
+    <text x="784" y="146" font-size="17" fill="#55515E">A fresh marker for this quest.</text>
+
+    <rect x="760" y="244" width="380" height="100" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="784" y="284" font-size="22" font-weight="700" fill="#1A1820">Claim in Front Row</text>
+    <text x="784" y="314" font-size="17" fill="#55515E">A different marker, another room.</text>
+
+    <g font-size="16" font-weight="700" fill="#8C1D2F">
+      <text x="350" y="172" text-anchor="middle">NO LINK</text>
+      <text x="350" y="190" text-anchor="middle">ON CHAIN</text>
+      <text x="976" y="206">NO LINK</text>
+      <text x="976" y="226">BETWEEN ROOMS</text>
+    </g>
+    <g font-size="15" fill="#5B3DF5" font-weight="700">
+      <text x="672" y="138" text-anchor="middle">proof</text>
+      <text x="668" y="288" text-anchor="middle">proof</text>
+    </g>
+    <text x="40" y="392" font-size="18" fill="#55515E">Each room learns one thing: a real person, who has not done this quest, used its code.</text>
+  </g>
+
+  <path d="M294 210 H406" stroke="#8C1D2F" stroke-width="3" fill="none" stroke-dasharray="6 6"/>
+  <g stroke="#8C1D2F" stroke-width="4" stroke-linecap="round"><path d="M342 198 L358 222"/><path d="M358 198 L342 222"/></g>
+
+  <path d="M644 190 C700 190 700 126 756 126" stroke="#5B3DF5" stroke-width="3" fill="none" marker-end="url(#v)"/>
+  <path d="M644 230 C700 230 700 294 756 294" stroke="#5B3DF5" stroke-width="3" fill="none" marker-end="url(#v)"/>
+
+  <path d="M950 178 V242" stroke="#8C1D2F" stroke-width="3" fill="none" stroke-dasharray="6 6"/>
+  <g stroke="#8C1D2F" stroke-width="4" stroke-linecap="round"><path d="M942 200 L958 220"/><path d="M958 200 L942 220"/></g>
+</svg>

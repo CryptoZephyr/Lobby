@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="How Lobby works in three steps: get stamped once, do a quest in a room, claim privately">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A1820"/></marker>
+  </defs>
+  <rect width="1200" height="440" fill="#ECEAF0"/>
+  <text x="40" y="52" font-family="Arial, Helvetica, sans-serif" font-size="30" font-weight="700" fill="#1A1820">How Lobby works</text>
+
+  <g font-family="Arial, Helvetica, sans-serif">
+    <rect x="40" y="90" width="320" height="310" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <circle cx="76" cy="128" r="18" fill="#8C1D2F"/><text x="76" y="135" text-anchor="middle" font-size="20" font-weight="700" fill="#FBF3F4">1</text>
+    <text x="104" y="135" font-size="24" font-weight="700" fill="#1A1820">Get stamped, once</text>
+    <g font-size="17" fill="#55515E">
+      <text x="64" y="180">Sign one message with a</text>
+      <text x="64" y="205">Coinbase-verified Ethereum</text>
+      <text x="64" y="230">wallet. A proof shows the</text>
+      <text x="64" y="255">address is on the guest list,</text>
+      <text x="64" y="280">without saying which one.</text>
+    </g>
+    <rect x="40" y="326" width="320" height="74" rx="0" fill="#F3DFE3"/>
+    <text x="64" y="356" font-size="15" font-weight="700" fill="#8C1D2F">ON CHAIN</text>
+    <text x="64" y="381" font-size="17" fill="#1A1820">A stamp. Never the address.</text>
+
+    <rect x="440" y="90" width="320" height="310" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <circle cx="476" cy="128" r="18" fill="#8C1D2F"/><text x="476" y="135" text-anchor="middle" font-size="20" font-weight="700" fill="#FBF3F4">2</text>
+    <text x="504" y="135" font-size="24" font-weight="700" fill="#1A1820">Do a quest in a room</text>
+    <g font-size="17" fill="#55515E">
+      <text x="464" y="180">The room checks a real</text>
+      <text x="464" y="205">action, like a GitHub star or</text>
+      <text x="464" y="230">a passphrase, then hands you</text>
+      <text x="464" y="255">a one-time code.</text>
+    </g>
+    <rect x="440" y="326" width="320" height="74" fill="#F3DFE3"/>
+    <text x="464" y="356" font-size="15" font-weight="700" fill="#8C1D2F">ON CHAIN</text>
+    <text x="464" y="381" font-size="17" fill="#1A1820">A fingerprint of the room's codes.</text>
+
+    <rect x="840" y="90" width="320" height="310" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <circle cx="876" cy="128" r="18" fill="#8C1D2F"/><text x="876" y="135" text-anchor="middle" font-size="20" font-weight="700" fill="#FBF3F4">3</text>
+    <text x="904" y="135" font-size="24" font-weight="700" fill="#1A1820">Claim, privately</text>
+    <g font-size="17" fill="#55515E">
+      <text x="864" y="180">One proof shows you are</text>
+      <text x="864" y="205">stamped, your code is real</text>
+      <text x="864" y="230">and unused, and you have</text>
+      <text x="864" y="255">not done this quest. The</text>
+      <text x="864" y="280">room pays from its vault.</text>
+    </g>
+    <rect x="840" y="326" width="320" height="74" fill="#F3DFE3"/>
+    <text x="864" y="356" font-size="15" font-weight="700" fill="#8C1D2F">ON CHAIN</text>
+    <text x="864" y="381" font-size="17" fill="#1A1820">A marker. No link to your stamp.</text>
+  </g>
+
+  <path d="M364 245 H436" stroke="#1A1820" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <path d="M764 245 H836" stroke="#1A1820" stroke-width="3" fill="none" marker-end="url(#a)"/>
+</svg>

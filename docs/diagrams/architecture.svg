@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" role="img" aria-label="Lobby architecture: the browser app and wallets, the sponsor and room service, and the contracts on Midnight Preview">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1A1820"/></marker>
+    <marker id="v" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5B3DF5"/></marker>
+  </defs>
+  <rect width="1200" height="660" fill="#ECEAF0"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="40" y="48" font-size="30" font-weight="700" fill="#1A1820">What runs where</text>
+
+    <rect x="40" y="80" width="320" height="540" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="64" y="116" font-size="22" font-weight="700" fill="#1A1820">Your browser</text>
+    <g font-size="17">
+      <rect x="64" y="140" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="80" y="170" font-weight="700" fill="#1A1820">Lobby app</text>
+      <text x="80" y="196" fill="#55515E">React, reads Midnight directly</text>
+      <rect x="64" y="244" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="80" y="274" font-weight="700" fill="#1A1820">1AM wallet</text>
+      <text x="80" y="300" fill="#55515E">Midnight keys, signs and binds</text>
+      <rect x="64" y="348" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="80" y="378" font-weight="700" fill="#1A1820">Ethereum wallet</text>
+      <text x="80" y="404" fill="#55515E">Signs once to get stamped</text>
+      <rect x="64" y="452" width="272" height="86" rx="4" fill="#EEE9FF" stroke="#5B3DF5"/>
+      <text x="80" y="482" font-weight="700" fill="#1A1820">Prover (WASM, Web Worker)</text>
+      <text x="80" y="508" fill="#55515E">Your secret stays on this device</text>
+    </g>
+    <text x="64" y="590" font-size="15" fill="#55515E">Wallet's prover is an option for</text>
+    <text x="64" y="610" font-size="15" fill="#55515E">the one-time stamp proof.</text>
+
+    <rect x="460" y="80" width="280" height="240" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="484" y="116" font-size="22" font-weight="700" fill="#1A1820">Sponsor and rooms</text>
+    <g font-size="17" fill="#55515E">
+      <text x="484" y="156">Adds the DUST fee to</text>
+      <text x="484" y="180">a user's transaction.</text>
+      <text x="484" y="216">Checks a room's action</text>
+      <text x="484" y="240">(a GitHub star, a passphrase)</text>
+      <text x="484" y="264">and hands out a one-time</text>
+      <text x="484" y="288">code.</text>
+    </g>
+
+    <rect x="460" y="400" width="280" height="220" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="484" y="436" font-size="22" font-weight="700" fill="#1A1820">Guest list</text>
+    <g font-size="17" fill="#55515E">
+      <text x="484" y="476">Coinbase Verified Account</text>
+      <text x="484" y="500">attestations on Base become</text>
+      <text x="484" y="524">a Merkle tree. Only its root</text>
+      <text x="484" y="548">goes on chain, published by</text>
+      <text x="484" y="572">the admin.</text>
+    </g>
+
+    <rect x="840" y="80" width="320" height="540" rx="4" fill="#F8F7FA" stroke="#D6D2DC"/>
+    <text x="864" y="116" font-size="22" font-weight="700" fill="#1A1820">Midnight Preview</text>
+    <g font-size="17">
+      <rect x="864" y="140" width="272" height="110" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="880" y="170" font-weight="700" fill="#1A1820">Humans contract</text>
+      <text x="880" y="196" fill="#55515E">Checks the Ethereum signature,</text>
+      <text x="880" y="218" fill="#55515E">holds stamps and quest markers</text>
+      <rect x="864" y="268" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="880" y="298" font-weight="700" fill="#1A1820">Room: Builders</text>
+      <text x="880" y="324" fill="#55515E">Reward vault and code batch</text>
+      <rect x="864" y="372" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="880" y="402" font-weight="700" fill="#1A1820">Room: Front Row</text>
+      <text x="880" y="428" fill="#55515E">Reward vault and code batch</text>
+      <rect x="864" y="476" width="272" height="86" rx="4" fill="#FFFFFF" stroke="#D6D2DC"/>
+      <text x="880" y="506" font-weight="700" fill="#1A1820">Indexer</text>
+      <text x="880" y="532" fill="#55515E">Public reads of contract state</text>
+    </g>
+
+    <g font-size="15" fill="#1A1820">
+      <text x="368" y="168">room check,</text>
+      <text x="368" y="186">fee request</text>
+      <text x="748" y="168">adds fee,</text>
+      <text x="748" y="186">submits</text>
+      <text x="750" y="545">publishes</text>
+      <text x="750" y="563">the root</text>
+      <text x="520" y="368" fill="#5B3DF5">proven transaction, signed in the wallet</text>
+    </g>
+  </g>
+
+  <path d="M360 205 H456" stroke="#1A1820" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <path d="M740 205 H836" stroke="#1A1820" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <path d="M740 510 H836" stroke="#1A1820" stroke-width="3" fill="none" marker-end="url(#a)"/>
+  <path d="M360 500 H400 V375 H836" stroke="#5B3DF5" stroke-width="3" fill="none" stroke-dasharray="8 6" marker-end="url(#v)"/>
+</svg>
