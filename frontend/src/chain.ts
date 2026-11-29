@@ -25,6 +25,9 @@ const appWitnesses = {
   ownerSecret: () => { throw new Error('owner only'); },
   userSecret: humansWitnesses.userSecret,
   memberPath: ({ privateState }: any) => [privateState, need(privateState.path, 'member path')],
+  questCode: ({ privateState }: any) => [privateState, need(privateState.voucher, 'quest code').code],
+  codeSiblings: ({ privateState }: any) => [privateState, need(privateState.voucher, 'quest code').siblings],
+  codeIsRight: ({ privateState }: any) => [privateState, need(privateState.voucher, 'quest code').isRight],
 };
 const CompiledHumans = CompiledContract.make('Humans', humansModule.Contract).pipe(
   CompiledContract.withWitnesses(humansWitnesses as any), CompiledContract.withCompiledFileAssets('/zk/humans'));

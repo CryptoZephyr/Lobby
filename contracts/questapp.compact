@@ -18,17 +18,23 @@ struct Quest {
   reward: Uint<128>;     // paid per completion
   remaining: Uint<64>;   // completions left; the reward cap for the campaign
   active: Boolean;
+  codeRoot: Field;       // Merkle root of the one-time codes the room hands out after checking the action
 }
 
 export sealed ledger owner: Bytes<32>;
 export sealed ledger humans: Humans;
 export ledger quests: Map<Bytes<32>, Quest>;
 export ledger completions: Counter;
+export ledger usedCodes: Set<Field>;  // a code works once, for anyone
 
 witness ownerSecret(): Bytes<32>;
 witness userSecret(): Bytes<32>;
 // Path into the Humans contract's enrolled tree, computed off-chain from its public ledger.
 witness memberPath(leaf: Bytes<32>): MerkleTreePath<20, Bytes<32>>;
+// The one-time code the room gave this user after checking the action, and its path in the room's code tree.
+witness questCode(): Field;
+witness codeSiblings(): Vector<16, Field>;
+witness codeIsRight(): Vector<16, Boolean>;
 
 export pure circuit ownerOf(sk: Bytes<32>): Bytes<32> {
   return persistentHash<Vector<2, Bytes<32>>>([pad(32, "questapp:owner:v1"), sk]);
@@ -43,6 +49,20 @@ export pure circuit questNullifierOf(sk: Bytes<32>, questId: Bytes<32>): Bytes<3
   return persistentHash<Vector<3, Bytes<32>>>([pad(32, "humans:quest:v1"), sk, questId]);
 }
 
+// Code tree (depth 16, 65,536 codes per batch). Poseidon, like the snapshot tree.
+export pure circuit codeLeafOf(code: Field): Field {
+  return transientHash<Vector<2, Field>>([5 as Field, code]);
+}
+export pure circuit codeNodeOf(l: Field, r: Field): Field {
+  return transientHash<Vector<3, Field>>([6 as Field, l, r]);
+}
+export pure circuit codeUsedOf(code: Field): Field {
+  return transientHash<Vector<2, Field>>([7 as Field, code]);
+}
+circuit codeRootFrom(leaf: Field, siblings: Vector<16, Field>, isRight: Vector<16, Boolean>): Field {
+  return fold((acc, sib, right) => right ? codeNodeOf(sib, acc) : codeNodeOf(acc, sib), leaf, siblings, isRight);
+}
+
 constructor(h: Humans) {
   owner = disclose(ownerOf(ownerSecret()));
   humans = disclose(h);
@@ -53,14 +73,14 @@ circuit requireOwner(): [] {
 }
 
 // Creates a quest and pulls its full budget (reward * maxClaims) into the contract in the same call.
-export circuit createQuest(localId: Bytes<32>, color: Bytes<32>, reward: Uint<64>, maxClaims: Uint<64>): [] {
+export circuit createQuest(localId: Bytes<32>, color: Bytes<32>, reward: Uint<64>, maxClaims: Uint<64>, codeRoot: Field): [] {
   requireOwner();
   const id = disclose(localId);
   assert(!quests.member(id), "Quest exists");
   assert(reward > 0 && maxClaims > 0, "Empty quest");
   receiveUnshielded(disclose(color), disclose(reward * maxClaims) as Uint<128>);
   quests.insert(id, Quest { color: disclose(color), reward: disclose(reward) as Uint<128>,
-                            remaining: disclose(maxClaims), active: true });
+                            remaining: disclose(maxClaims), active: true, codeRoot: disclose(codeRoot) });
 }
 
 // Stops new completions. Unclaimed budget can then be withdrawn.
@@ -69,7 +89,16 @@ export circuit closeQuest(localId: Bytes<32>): [] {
   const id = disclose(localId);
   assert(quests.member(id), "No such quest");
   const q = quests.lookup(id);
-  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: q.remaining, active: false });
+  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: q.remaining, active: false, codeRoot: q.codeRoot });
+}
+
+// A new batch of codes for a quest (replaces the old root; include any codes still unclaimed).
+export circuit setCodeRoot(localId: Bytes<32>, codeRoot: Field): [] {
+  requireOwner();
+  const id = disclose(localId);
+  assert(quests.member(id), "No such quest");
+  const q = quests.lookup(id);
+  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: q.remaining, active: q.active, codeRoot: disclose(codeRoot) });
 }
 
 export circuit withdraw(color: Bytes<32>, amount: Uint<128>, to: UserAddress): [] {
@@ -95,7 +124,14 @@ export circuit completeQuest(localId: Bytes<32>, recipient: UserAddress): [] {
   const nul = disclose(questNullifierOf(sk, questIdOf(kernel.self().bytes, id)));
   humans.recordQuest(root, nul);
 
-  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: (q.remaining - 1) as Uint<64>, active: true });
+  // Proof of the action: a one-time code from the room's batch. Only its spent-marker is disclosed.
+  const code = questCode();
+  assert(codeRootFrom(codeLeafOf(code), codeSiblings(), codeIsRight()) == q.codeRoot, "Not a valid code for this quest");
+  const used = disclose(codeUsedOf(code));
+  assert(!usedCodes.member(used), "Code already used");
+  usedCodes.insert(used);
+
+  quests.insert(id, Quest { color: q.color, reward: q.reward, remaining: (q.remaining - 1) as Uint<64>, active: true, codeRoot: q.codeRoot });
   sendUnshielded(q.color, q.reward, right<ContractAddress, UserAddress>(disclose(recipient)));
   completions.increment(1);
 }

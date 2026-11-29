@@ -116,23 +116,29 @@ let ok = true;
 try {
   await page.goto(siteUrl);
   await page.getByText('Stamped guests').waitFor();
-  await page.getByRole('button', { name: /Connect Test wallet/ }).click();
-  await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
-  await page.locator('select').first().selectOption(prover);
+  await page.getByRole('button', { name: /Connect Test wallet/ }).first().click();
+  await page.goto(siteUrl.replace(/#.*$/, '') + '#stamp');
   await page.waitForTimeout(1500);
-  await page.screenshot({ path: `${shots}/e2e-1-connected.png` });
-  const already = await page.getByText("You're stamped", { exact: true }).isVisible();
-  if (!already) await page.getByRole('button', { name: 'Get stamped' }).click();
-  if (!already) await waitLog(/Stamp sent/i, 40 * 60_000);
-  await page.getByText("You're stamped", { exact: true }).waitFor({ timeout: 300_000 });
+  const already = await page.getByRole('heading', { name: "You're stamped" }).isVisible();
+  if (!already) {
+    await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
+    await page.locator('#enroll-mode').selectOption(prover).catch(() => {});
+    await page.getByRole('button', { name: 'Get stamped' }).click();
+    await waitLog(/Stamp sent/i, 40 * 60_000);
+  }
+  await page.getByRole('heading', { name: "You're stamped" }).waitFor({ timeout: 300_000 });
   writeFileSync(secretFile, JSON.stringify({ s: await page.evaluate(() => localStorage.getItem('lobby:userSecret')) }), { mode: 0o600 });
-  await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
-  console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
-  await page.locator('select').nth(1).selectOption(questProver);
-  const open = page.locator('.qrow').filter({ has: page.getByRole('button', { name: 'Do it' }) }).first();
-  await open.getByRole('button', { name: 'Do it' }).click();
+  await page.screenshot({ path: `${shots}/e2e-2-stamped.png`, fullPage: true });
+  console.log(`stamped after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
+  await page.goto(siteUrl.replace(/#.*$/, '') + '#pocket');
+  await page.locator('#quest-mode').selectOption(questProver);
+  await page.goto(siteUrl.replace(/#.*$/, '') + '#room-front-row');
+  await page.locator('#in-front-row').fill(arg('--phrase', 'doors open at midnight'));
+  await page.getByRole('button', { name: 'Check' }).click();
+  await waitLog(/confirmed it/i, 120_000);
+  await page.getByRole('button', { name: /Claim reward/ }).click();
   await waitLog(/checked your stamp/i, 20 * 60_000);
-  await page.waitForFunction(() => document.querySelectorAll('.qrow.done').length >= 2, null, { timeout: 300_000 });
+  await page.getByRole('heading', { name: 'Done' }).waitFor({ timeout: 300_000 });
   await page.screenshot({ path: `${shots}/e2e-3-quest.png`, fullPage: true });
   console.log(`quest done after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } catch (e: any) {

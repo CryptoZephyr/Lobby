@@ -1,64 +1,93 @@
-# Quest Layer (working name)
+# Lobby
 
-Quests that only real people can farm, on Midnight.
+**Get stamped once. Every room lets you in.**
 
-A user proves once that they control an Ethereum address holding a Coinbase Verified Account attestation, without revealing the address. After that they can complete quests in any app that uses the layer, get paid from that app's vault, and no app (and no observer of the chain) can link their completions across apps or back to their Ethereum address. Fees can be sponsored, so a user needs no NIGHT and no DUST.
+Lobby is a front desk for quests on Midnight. You prove one time that you're a real person, by showing in zero knowledge that you control a Coinbase-verified Ethereum address. After that you can do quests in any app that uses Lobby, get paid from that app's own vault, and no app, and no one watching the chain, can link your quests to each other or to your Ethereum address. Fees can be sponsored, so a new user needs no NIGHT and no DUST.
 
-Built for the Midnight Buildathon (Akindo), Wave 3. Everything below runs on Midnight Preview today.
+Live app: **https://lobbyhq.vercel.app** (Midnight Preview, test funds only)
 
-## Why
+Built for the Midnight Buildathon on Akindo, Wave 3.
 
-Quest and airdrop campaigns pay bots. Hop flagged 10,253 Sybil addresses, LayerZero about 803k, Linea over 500k. Galxe is shutting down Quest, ID and Passport in December 2026, leaving 7,700+ projects without their quest stack. The usual fix is identity checks that leak: link a wallet to a KYC'd account and every app sees who you are and what you did.
+## The problem
 
-Midnight lets us check "one real person" with zero-knowledge proofs and keep everything else private.
+Quest and airdrop campaigns pay bots. Hop flagged 10,253 Sybil addresses, LayerZero about 803,000 and Linea over 500,000. The usual fix is an identity check that leaks: link your wallet to a verified account, and every app learns who you are and everything you did. Galxe is closing Quest, ID and Passport in December 2026, which leaves 7,700+ projects without a quest stack.
 
-## Try it
+Midnight can check "one real person" with a proof and keep everything else private. Lobby is that check, packaged so any app can use it.
 
-- App: https://quest-layer-nine.vercel.app (Midnight Preview; connect 1AM and an Ethereum wallet)
-- Fee sponsor: https://quest-layer-sponsor.onrender.com/health (free tier: it sleeps when idle; the app wakes it on load, about 15 s)
+## What a person does
 
-Enrolling needs an Ethereum address in the accepted snapshot. The demo snapshot holds 256 real Coinbase Verified Account holders plus a few SYNTHETIC test addresses, so ask us to add yours (`npm run add-address`) if you want to enroll live.
+1. **Get stamped.** Connect a Midnight wallet (tested with 1AM) and a Coinbase-verified Ethereum wallet, sign once, and wait about a minute. The chain stores a random-looking stamp. The Ethereum address never appears.
+2. **Do a quest in a room.** Each room checks a real action and hands out a one-time code:
+   - **Builders:** star [CryptoZephyr/lobby](https://github.com/CryptoZephyr/lobby) on GitHub. The room checks GitHub's public stargazer list.
+   - **Front Row:** enter the passphrase shown in Lobby's demo video.
+3. **Claim.** One proof shows three things: you're stamped, your code is real and unused, and you haven't done this quest before. The room pays from its vault.
+
+## Who sees what
+
+| Who | Sees | Never sees |
+|---|---|---|
+| Anyone on Midnight | A stamp was added. A quest was claimed in a room. | Your Ethereum address. That two claims came from the same person. |
+| A room | The account it checked, such as a GitHub name, and that its code was used. | Your other rooms. Your Ethereum address. |
+| Lobby | Counts of stamps and claims. | Who you are, or what you did where. |
 
 ## How it works
 
 ```
 Ethereum wallet ──signs once──┐
                               ▼
-Coinbase snapshot ──► Humans.enroll  (heavy proof, once)
- (Merkle root)        on chain: enroll nullifier + member commitment only
+Coinbase guest list ──► Humans.enroll            heavy proof, once
+ (Merkle root)          on chain: enroll marker + stamp commitment
                               │
           ┌───────────────────┴───────────────────┐
           ▼                                       ▼
- QuestApp A.completeQuest                QuestApp B.completeQuest   (light proof, every quest)
-   proves membership in Humans tree        same, different app
-   calls Humans.recordQuest(root, nul)     nullifier unlinkable to A's
-   pays reward from its vault              pays reward from its vault
-          │                                       │
-          └──── fee added by the sponsor service ─┘
+ QuestApp "Builders".completeQuest      QuestApp "Front Row".completeQuest   light proof, each quest
+   stamp is in the Humans tree            same, in another room
+   code is in the room's code tree        code from this room's batch
+   Humans.recordQuest(root, nullifier)    nullifier unlinkable to the other
+   pays from its vault                    pays from its vault
 ```
 
-1. Enroll. The user's Ethereum wallet signs `H(commitment, humansContractAddress)` with EIP-191 `personal_sign`. The Humans circuit checks the signature (secp256k1 and keccak256 are built in-circuit), recovers the address, and proves it is a leaf of an accepted snapshot root of Coinbase Verified Account holders. On chain we store only `H(enroll, address)`, which stops one address from enrolling twice, and a member commitment `H(member, secret)` in a historic Merkle tree. The address never appears.
-2. Quest. An app contract proves in its own circuit that the user's commitment is in the Humans tree, and computes a quest nullifier `H(quest, secret, H(appAddress, questId))`. It calls `Humans.recordQuest(root, nullifier)`. Humans checks the caller is an allowlisted app (`kernel.caller()`), the root is one the tree has had, and the nullifier is new. Then the app pays the reward to any address the user picks.
-3. Fees. The user's wallet balances only shielded and unshielded parts (`balanceUnsealedTransaction(tx, { payFees: false })`), and the sponsor service adds the DUST fee and submits.
+- **Stamp.** The Ethereum wallet signs `H(commitment, humansContract)` with EIP-191. The Humans circuit verifies the secp256k1 signature and keccak256 in-circuit, recovers the address, and proves it's a leaf of an accepted guest-list root. On chain: `H(enroll, address)`, which stops one address enrolling twice, and the commitment `H(member, secret)` in a historic Merkle tree.
+- **Room codes.** A room derives a batch of one-time codes from a secret seed and publishes only the batch's Merkle root (`createQuest`, `setCodeRoot`). After checking the action, it gives that person their code and its Merkle path. Claiming proves the code is in the batch and burns a marker of it, so each code pays once.
+- **Quest.** The room's contract proves the stamp is in the Humans tree and computes `H(quest, secret, H(roomAddress, questId))`. `Humans.recordQuest` accepts it only from an allowlisted room (`kernel.caller()`), against any root the tree has had, once per person per quest.
+- **Fees.** The wallet balances only shielded and unshielded parts (`balanceUnsealedTransaction(tx, { payFees: false })`). The sponsor service adds DUST and submits.
+- **Proving.** Quests are proved on the person's device by default (zkir WASM in a Web Worker), so the secret never leaves the browser. The one-time stamp proof defaults to the wallet's prover for speed, and the person can switch either.
 
 ### Contracts (`contracts/`, Compact 0.36.1, language 0.28.0)
 
 | Contract | Circuits | Role |
 |---|---|---|
-| `humans.compact` | `enroll`, `recordQuest`, `addRoot`, `removeRoot`, `addApp`, `removeApp` | Identity layer. Rotatable snapshot roots, app allowlist, enroll and quest nullifiers. |
-| `questapp.compact` | `createQuest`, `completeQuest`, `closeQuest`, `withdraw` | One per app. `createQuest` pulls the full budget (reward × max claims) into the contract. `completeQuest` proves membership, calls Humans, pays. |
+| `humans.compact` | `enroll`, `recordQuest`, `addRoot`, `removeRoot`, `addApp`, `removeApp` | Identity layer: rotatable guest-list roots, room allowlist, enroll and quest nullifiers |
+| `questapp.compact` | `createQuest`, `setCodeRoot`, `completeQuest`, `closeQuest`, `withdraw` | One per room: funded quests with a claim cap, one-time code batches, payout |
 
-Design choices that matter:
+Design choices:
 
-- The signed message binds the commitment, so a stolen signature can't enroll someone else's secret, and it binds the Humans contract address, so it can't be replayed on another deployment.
-- Quest ids are namespaced by the app's own address (`kernel.self()`), so one app can't burn another app's quest.
-- The snapshot tree uses Poseidon (`transientHash`). With SHA-256 the enroll circuit was k=19. With Poseidon it's k=17, which cut the enroll proof from 127s to 60s on the proof server.
-- Recorded roots are historic, so a proof built before other people enrolled still verifies.
-- Per-quest caps (`remaining`) bound what a campaign can pay.
+- The signed message binds the commitment, so a stolen signature can't stamp someone else's secret, and it binds the contract address, so it can't be replayed on another deployment.
+- Quest ids are namespaced by the room's own address (`kernel.self()`), so one room can't use up another room's quest.
+- Both Merkle trees use Poseidon (`transientHash`). With SHA-256 the stamp circuit was k=19; with Poseidon it is k=17, and the stamp proof went from 127 s to 60 s. The code check keeps the quest circuit at k=14.
+- `createQuest` pulls the whole budget (reward × claims) into the room's vault up front.
 
-### Frontend (`frontend/`)
+### App (`frontend/`)
 
-Vite and React. It connects any DApp Connector v4 wallet (`window.midnight`, tested with 1AM) and an Ethereum wallet (`window.ethereum`). It reads both contracts from the Preview indexer, builds transactions with Midnight.js in the browser, and proves either on the device (the zkir WASM prover, so the secret never leaves the tab) or with the wallet's prover. Fees are sponsored or paid from the user's own DUST. The member secret lives in `localStorage`.
+Vite and React with its own design system (door stamp, letterboard, brass; light and dark themes, WCAG AA contrast). Screens: Lobby, Get stamped, a page per room, Pocket, How it works. It connects any DApp Connector v4 wallet and any `window.ethereum` wallet, reads both contracts from the Preview indexer, and builds and proves transactions in the browser.
+
+## Midnight integration
+
+| Midnight feature | Where Lobby uses it |
+|---|---|
+| Compact circuits with witnesses and `disclose` | `contracts/humans.compact`, `contracts/questapp.compact`; witnesses in `src/witnesses.ts` |
+| `HistoricMerkleTree`, `Set`, `Map`, `Counter` ledger state | the stamp tree, used codes, quest and enroll markers, counts |
+| `secp256k1EcdsaVerify`, `secp256k1EthereumAddress`, `keccak256` in-circuit | verifying the Ethereum signature without revealing the address |
+| `transientHash` (Poseidon) | guest-list and code trees |
+| Cross-contract calls and `kernel.caller()` / `kernel.self()` | rooms call `Humans.recordQuest`; only allowlisted rooms may |
+| Unshielded tokens: `receiveUnshielded`, `sendUnshielded` | each room's tNIGHT vault and payouts |
+| DApp Connector v4 (`balanceUnsealedTransaction`, `getProvingProvider`) | 1AM wallet connection, fee sponsoring, wallet proving |
+| zkir WASM prover | proofs made in the browser, in a Web Worker |
+| Wallet SDK and DUST | the sponsor adds DUST fees so new users need none |
+
+## Who pays
+
+Apps that want real users run a room: they fund its vault with the rewards and can pay the sponsor's fees, the way projects fund campaigns on quest platforms today. Lobby's own cost is the guest list and the sponsor. No app has committed yet; the 30-day test is three Midnight apps posting a room and 50 stamped people completing quests in two or more of them.
 
 ## Deployed on Midnight Preview
 
@@ -66,59 +95,53 @@ See `deployments/preview.json`.
 
 | | Address |
 |---|---|
-| Humans | `48eca4a1e3955035f387a4f1c6e6194d0143bff1b384955efed30a07119a98b4` |
-| Quest app A ("swap-once", 1 tNIGHT, 20 claims) | `715b655117646b8d4c19594f9ffcccbe9aec567fe002ac292b2bd19eceb47526` |
-| Quest app B ("join-the-guild", 0.5 tNIGHT, 20 claims) | `0ff926a978f4c26957273cd275e37eb73f4cf7276c25106a2781a8745cf98070` |
+| Humans | `c8c6a77982015819964b93a3c2fcadd2548191251a0babffbb49330527941058` |
+| Room: Builders (star Lobby, 1 tNIGHT, 50 claims) | `f1a9417e40ec09781a6676482787e9e4e48e3c1b582d741cf0d439acf459f10e` |
+| Room: Front Row (passphrase, 0.5 tNIGHT, 50 claims) | `a8a33fd7c71f37ffb6e6a91376924e97baca8b3f9be0ccd64848e7772d8ccc00` |
 
-## Results (measured on Preview, 28 Nov 2026)
+## Results (measured on Midnight Preview)
 
 | Step | Result |
 |---|---|
-| Deploy Humans + 2 apps, add root, allowlist, fund 2 quests | 8 of 8 pass, about 20 to 24s each |
-| Enroll from a wallet with 0 NIGHT and 0 DUST, fee sponsored | pass. Proof 60.1s (proof server), 80s to submit |
-| Quest in app A, then app B, same member, sponsored | pass. Proof 4.1s and 3.5s, about 23s to submit. Rewards received: 0 → 1 → 1.5 tNIGHT |
-| Repeat quest in app A | refused: "already completed" |
-| Ethereum address anywhere in the Humans ledger | no |
-| Root rotation: admin adds a new root, a new address enrolls | pass |
-| Enroll proved on-device with WASM (no proof server) | pass. Proof 601s, single thread |
-| Quest proved on-device with WASM | pass. Proof 46.9s |
-| Browser, real frontend in Chromium: enroll via wallet prover, sponsored | pass. Proof 55 to 60s |
-| Browser: quest proved inside the page (Web Worker WASM), sponsored | pass. recordQuest 2.3s + completeQuest 48.0s, completed on chain |
-| Browser, fully on-device: enroll and quest both proved in the page, sponsored | pass. Enroll 583.6s, quest 1.7s + 44.8s. No prover ever saw the secret |
-| Live: public site (Vercel) + hosted sponsor (Render free tier), quest proved in the browser | pass. 2.1s + 45.8s proof, sponsored and submitted 18s later, completed on chain |
-| Simulator tests (`npm test`) | 18 of 18 |
+| Simulator tests (`npm test`) | 22 of 22, including forged, reused and cross-room codes |
+| Stamp from a wallet with 0 NIGHT and 0 DUST, fee sponsored | pass. Proof 60 s, submitted in 80 s |
+| Same person, quests in two rooms, sponsored | pass. Proofs 4.1 s and 3.5 s. Rewards received |
+| Repeat quest | refused: "already completed" |
+| Ethereum address anywhere in the ledger | no |
+| Guest-list root rotation, new address stamped | pass |
+| Stamp proved on-device (WASM, no prover sees the secret) | pass. 583.6 s single-threaded |
+| Quest proved on-device in the browser | pass. 1.7 s + 44.8 s |
+| Live site, quest proved in the browser, fee sponsored | pass. Completed on chain |
+| Responsive check: 360 to 1440 px, light and dark, 20 combinations | pass. No overflow, all targets 44 px or more |
 
-## Honest limits
+## Limits
 
-- Demo identities are synthetic. We don't control a Coinbase-verified address, so the deploy appends SYNTHETIC test addresses to a real snapshot of 256 Coinbase Verified Account holders, pulled from EAS on Base. `deployments/preview.json` lists which ones. The contract can't tell the difference: anyone in the real snapshot can enroll. A production snapshot would cover all of the roughly 726k attestations, which still fits in the depth-20 tree.
-- The snapshot is trusted to the admin who publishes roots. Anyone can rebuild it from EAS with `npm run snapshot` and compare roots, but the contract doesn't check EAS itself.
-- Enrollment is visible as an event (one more member), and early anonymity sets are small. Quests are unlinkable to each other, but with few members timing can narrow things down.
-- Coinbase allows up to 3 addresses per account, so one person can enroll up to 3 times. It's a cap, not strict one-person-one-member.
-- Apps are trusted to be the allowlisted contract code. The admin allowlists contract addresses.
-- Proving: on-device WASM is single-threaded here, at about 10 minutes for enroll and 47 seconds per quest. A wallet or remote prover is about 10 times faster but sees the witnesses, including the secret. The app defaults to the wallet prover for the one-time enrollment and to on-device proving for quests, and lets the user change both.
-- Reward recipient addresses are public. Use a fresh address to keep quest income apart from your main wallet.
-- The sponsor service has a contract allowlist and a per-IP rate limit. A real deployment would also need per-member budgets.
-- The hosted sponsor runs on a free 512 MB instance, too small to prove its own DUST spends, so it sends them to 1AM's hosted proof server. That server sees the sponsor wallet's DUST spend (never user secrets: quest proofs are made in the browser). The sponsor uses its own wallet, funded only for fees, and restores from a saved snapshot so a cold start takes seconds instead of a full chain sync.
+- The demo guest list is 256 real Coinbase Verified Account holders pulled from EAS on Base, plus a few synthetic test addresses (listed in `deployments/preview.json`) because the team doesn't control a verified address. A production list would cover all ~726,000 attestations, which fits the depth-20 tree.
+- The guest list is published by Lobby. Anyone can rebuild it from EAS with `npm run snapshot` and compare roots, but the contract doesn't read EAS itself.
+- Coinbase lets one person verify up to 3 addresses, so one person can hold up to 3 stamps.
+- A room that hands out a code can recognise that code's claim. Other rooms and observers can't link it.
+- Early on, few people are stamped, so timing can narrow down who did what.
+- On-device proving is single-threaded today: about 10 minutes for a stamp and about 50 seconds per quest. A wallet's prover is faster but sees the secret, so the app lets the person choose.
+- Reward addresses are public. Use a fresh address to keep quest income apart from your main wallet.
 
 ## Run it
 
-Needs Node 22, Docker (proof server), Compact 0.36.1.
+Needs Node 22, Docker (for the proof server) and Compact 0.36.1.
 
 ```bash
 npm ci
 npm run compile          # contracts -> contracts/managed
 npm test                 # simulator tests
 npm run proof-server     # local proof server on :6300
-npm run wallet:new && npm run dust   # operator wallet, fund with tNIGHT from the Preview faucet first
-npm run deploy -- --extra 0xYourDemoAddress
-npm run demo             # zero-DUST user journey, sponsored
-npm run prove-local      # same with on-device WASM proofs
-npm run sponsor          # fee sponsor on :8787
+npm run wallet:new && npm run dust   # operator wallet; fund it from the Preview faucet first
+npm run deploy -- --extra 0xYourTestAddress
+npm run sponsor          # fee sponsor and room checks on :8787 (needs ROOM_SEED_*, FRONT_ROW_PHRASE)
 VITE_SPONSOR_URL=http://localhost:8787 npm run web:build && npx vite preview --config frontend/vite.config.ts
-npm run e2e:browser      # drives the real frontend in Chromium with a test wallet
+npm run e2e:browser      # drives the real app in Chromium with a test wallet
+node scripts/responsive-check.cjs   # phone, tablet and desktop checks
 ```
 
-To enroll with your own wallet, add your address with `npm run add-address -- 0xYourAddress`. That publishes a new snapshot root, the old ones stay valid, and the site needs a rebuild.
+To stamp with your own wallet on the demo, add your address with `npm run add-address -- 0xYourAddress`. It publishes a new guest-list root, and older roots stay valid.
 
 ## License
 

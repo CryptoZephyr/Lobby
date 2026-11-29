@@ -6,6 +6,7 @@ import { humansModule, appModule, humansWitnesses, appWitnesses, zkPath, hp, ap 
 import {Snapshot, newKey, hex, fromHex, addrBytes, enrollArgs, id32 } from '../src/identity.js';
 import { loadSnapshot } from '../src/snapshot-file.js';
 import { World } from './sim.js';
+import { CodeBatch } from '../src/codes.js';
 
 // SYNTHETIC keys appended to the real Coinbase snapshot: we control no attested address.
 const alice = newKey(), bob = newKey(), carol = newKey(), outsider = newKey();
@@ -19,14 +20,17 @@ const color = randomBytes(32);
 const user = () => ({ userSecret: randomBytes(32) });
 const payee = () => ({ bytes: randomBytes(32) });
 const Q = id32('follow-and-swap'), Q2 = id32('second-quest');
+const batchA = new CodeBatch('seed-a', 'follow-and-swap', 64), batchB = new CodeBatch('seed-b', 'follow-and-swap', 64);
+let nextCode = 0;
+const voucherFor = (app: string) => (app === AppB ? batchB : batchA).voucher(nextCode++ % 64);
 
 let w: World, H: string, AppA: string, AppB: string;
 const dump = (a: string) =>
   JSON.stringify(w.ledger(a), (_k, v) => (v instanceof Uint8Array ? hex(v) : typeof v === 'bigint' ? v.toString() : v)).toLowerCase();
 const enroll = async (key: `0x${string}`, u: { userSecret: Uint8Array }, s = snap) => w.call(H, 'enroll', u, ...(await enrollArgs(key, u.userSecret, H, s)));
 const pathOf = (u: { userSecret: Uint8Array }) => w.ledger(H).enrolled.findPathForLeaf(hp.commitmentOf(u.userSecret));
-const complete = (app: string, u: { userSecret: Uint8Array }, q: Uint8Array, to = payee()) =>
-  w.call(app, 'completeQuest', { ...u, path: pathOf(u) }, q, to);
+const complete = (app: string, u: { userSecret: Uint8Array }, q: Uint8Array, to = payee(), voucher = voucherFor(app)) =>
+  w.call(app, 'completeQuest', { ...u, path: pathOf(u), voucher }, q, to);
 
 beforeEach(async () => {
   w = new World();
@@ -37,8 +41,8 @@ beforeEach(async () => {
   AppB = await w.deploy(appModule, appWitnesses, zkPath('questapp'), ownerB, h);
   await w.call(H, 'addApp', admin, fromHex(AppA));
   await w.call(H, 'addApp', admin, fromHex(AppB));
-  await w.call(AppA, 'createQuest', ownerA, Q, color, 10n, 3n);
-  await w.call(AppB, 'createQuest', ownerB, Q, color, 25n, 2n);
+  await w.call(AppA, 'createQuest', ownerA, Q, color, 10n, 3n, batchA.root);
+  await w.call(AppB, 'createQuest', ownerB, Q, color, 25n, 2n, batchB.root);
 });
 
 describe('enrollment', () => {
@@ -130,12 +134,12 @@ describe('quests across apps', () => {
     await enroll(alice, u);
     const stranger = user();
     const forged = { ...(pathOf(u) as any), leaf: hp.commitmentOf(stranger.userSecret) };
-    await expect(w.call(AppA, 'completeQuest', { ...stranger, path: forged }, Q, payee())).rejects.toThrow(/Not an enrolled member/);
-    await expect(w.call(AppA, 'completeQuest', { ...stranger, path: pathOf(u) }, Q, payee())).rejects.toThrow(/different leaf/);
+    await expect(w.call(AppA, 'completeQuest', { ...stranger, path: forged, voucher: voucherFor(AppA) }, Q, payee())).rejects.toThrow(/Not an enrolled member/);
+    await expect(w.call(AppA, 'completeQuest', { ...stranger, path: pathOf(u), voucher: voucherFor(AppA) }, Q, payee())).rejects.toThrow(/different leaf/);
   });
   it('an app that is not allowlisted cannot record quests', async () => {
     const Rogue = await w.deploy(appModule, appWitnesses, zkPath('questapp'), ownerA, { bytes: fromHex(H) });
-    await w.call(Rogue, 'createQuest', ownerA, Q, color, 1n, 1n);
+    await w.call(Rogue, 'createQuest', ownerA, Q, color, 1n, 1n, batchA.root);
     const u = user();
     await enroll(alice, u);
     await expect(complete(Rogue, u, Q)).rejects.toThrow(/not allowlisted/);
@@ -150,7 +154,33 @@ describe('quests across apps', () => {
     await enroll(alice, u);
     const oldPath = pathOf(u);
     await enroll(bob, user()); // tree root changes
-    await w.call(AppA, 'completeQuest', { ...u, path: oldPath }, Q, payee());
+    await w.call(AppA, 'completeQuest', { ...u, path: oldPath, voucher: voucherFor(AppA) }, Q, payee());
+  });
+});
+
+describe('one-time codes', () => {
+  it('a made-up code is refused', async () => {
+    const u = user(); await enroll(alice, u);
+    const v = batchA.voucher(1);
+    await expect(complete(AppA, u, Q, payee(), { ...v, code: v.code + 1n })).rejects.toThrow(/Not a valid code/);
+  });
+  it('a code works once, even for a different person', async () => {
+    const u1 = user(), u2 = user(); await enroll(alice, u1); await enroll(bob, u2);
+    const v = batchA.voucher(7);
+    await complete(AppA, u1, Q, payee(), v);
+    await expect(complete(AppA, u2, Q, payee(), v)).rejects.toThrow(/Code already used/);
+  });
+  it("another room's code is refused", async () => {
+    const u = user(); await enroll(alice, u);
+    await expect(complete(AppA, u, Q, payee(), batchB.voucher(3))).rejects.toThrow(/Not a valid code/);
+  });
+  it('the owner can publish a new batch; old codes stop working', async () => {
+    const u = user(); await enroll(alice, u);
+    const fresh = new CodeBatch('seed-a2', 'follow-and-swap', 8);
+    await w.call(AppA, 'setCodeRoot', ownerA, Q, fresh.root);
+    await expect(complete(AppA, u, Q, payee(), batchA.voucher(9))).rejects.toThrow(/Not a valid code/);
+    await complete(AppA, u, Q, payee(), fresh.voucher(0));
+    await expect(w.call(AppA, 'setCodeRoot', ownerB, Q, 0n)).rejects.toThrow(/Only owner/);
   });
 });
 
@@ -181,12 +211,12 @@ describe('rewards', () => {
     await expect(complete(AppA, u, Q)).rejects.toThrow(/Quest closed/);
   });
   it('only the owner creates, closes and withdraws; withdraw is bounded by the balance', async () => {
-    await expect(w.call(AppA, 'createQuest', ownerB, Q2, color, 1n, 1n)).rejects.toThrow(/Only owner/);
+    await expect(w.call(AppA, 'createQuest', ownerB, Q2, color, 1n, 1n, 0n)).rejects.toThrow(/Only owner/);
     await expect(w.call(AppA, 'closeQuest', ownerB, Q)).rejects.toThrow(/Only owner/);
     await expect(w.call(AppA, 'withdraw', ownerB, color, 1n, payee())).rejects.toThrow(/Only owner/);
     await expect(w.call(AppA, 'withdraw', ownerA, color, 31n, payee())).rejects.toThrow(/Insufficient balance/);
     await w.call(AppA, 'withdraw', ownerA, color, 30n, payee());
-    await expect(w.call(AppA, 'createQuest', ownerA, Q, color, 1n, 1n)).rejects.toThrow(/Quest exists/);
-    await expect(w.call(AppA, 'createQuest', ownerA, Q2, color, 0n, 1n)).rejects.toThrow(/Empty quest/);
+    await expect(w.call(AppA, 'createQuest', ownerA, Q, color, 1n, 1n, 0n)).rejects.toThrow(/Quest exists/);
+    await expect(w.call(AppA, 'createQuest', ownerA, Q2, color, 0n, 1n, 0n)).rejects.toThrow(/Empty quest/);
   });
 });
