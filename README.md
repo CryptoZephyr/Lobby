@@ -6,19 +6,28 @@ Lobby is a front desk for quests on Midnight. You prove one time that you're a r
 
 Live app: **https://lobbyhq.vercel.app** (Midnight Preview, test funds only)
 
+## Try it in five minutes
+
+1. Install the [1AM wallet](https://1am.xyz), switch it to Preview, and open the app.
+2. On **Get stamped**, connect 1AM. If you have a Coinbase-verified Ethereum wallet on our guest list, connect it. If not, press **Use a demo pass**: a testnet stand-in that lets anyone run the whole flow. Then press **Get stamped** and wait about a minute.
+3. Open **Front Row**, enter the passphrase from the demo video, press **Check**, then **Claim reward**. Or open **Builders**, star this repo, and enter your GitHub username.
+4. Fees are on the house, so you don't need NIGHT or DUST.
+
 Built for the Midnight Buildathon on Akindo, Wave 3.
 
 ## The problem
 
-Quest and airdrop campaigns pay bots. Hop flagged 10,253 Sybil addresses, LayerZero about 803,000 and Linea over 500,000. The usual fix is an identity check that leaks: link your wallet to a verified account, and every app learns who you are and everything you did. Galxe is closing Quest, ID and Passport in December 2026, which leaves 7,700+ projects without a quest stack.
+Quest and airdrop campaigns pay bots. Hop removed 10,253 Sybil addresses [1], LayerZero flagged about 803,000 [2] and Linea filtered over 500,000 [3]. The usual fix is an identity check that leaks: Galxe Passport, for example, collects ID documents, face images, wallet address and device data [4], and quests tie every action to a public wallet. Galxe is closing Quest, ID and Passport in December 2026, which leaves 7,700+ projects without a quest stack [5].
 
 Midnight can check "one real person" with a proof and keep everything else private. Lobby is that check, packaged so any app can use it.
 
+[1] [Hop Sybil results](https://hop.mirror.xyz/AI5fOUR0X_l0mktShDOx3mwr-hsB24gp8GvTWtS-MBc) · [2] [The Defiant on LayerZero](https://thedefiant.io/layerzero-labs-identifies-800-000-potential-sybil-addresses-in-public-list) · [3] [The Block on Linea](https://www.theblock.co/amp/post/335979/linea-filters-over-half-a-million-sybil-addresses-from-upcoming-token-airdrop) · [4] [Galxe Passport privacy policy](https://docs.galxe.com/about/legal/passport-privacy-policy) · [5] [crypto.news on the Galxe shutdown](https://crypto.news/galxe-shuts-down-quest-id-passport-gravity-l1/)
+
 ## What a person does
 
-1. **Get stamped.** Connect a Midnight wallet (tested with 1AM) and a Coinbase-verified Ethereum wallet, sign once, and wait about a minute. The chain stores a random-looking stamp. The Ethereum address never appears.
+1. **Get stamped.** Connect a Midnight wallet (tested with 1AM) and a Coinbase-verified Ethereum wallet ([Coinbase Verifications](https://github.com/coinbase/verifications) on Base), sign once, and wait about a minute. The chain stores a random-looking stamp. The Ethereum address never appears.
 2. **Do a quest in a room.** Each room checks a real action and hands out a one-time code:
-   - **Builders:** star [CryptoZephyr/lobby](https://github.com/CryptoZephyr/lobby) on GitHub. The room checks GitHub's public stargazer list.
+   - **Builders:** star [CryptoZephyr/Lobby](https://github.com/CryptoZephyr/Lobby) on GitHub. The room checks GitHub's public stargazer list.
    - **Front Row:** enter the passphrase shown in Lobby's demo video.
 3. **Claim.** One proof shows three things: you're stamped, your code is real and unused, and you haven't done this quest before. The room pays from its vault.
 
@@ -116,7 +125,7 @@ See `deployments/preview.json`.
 
 ## Limits
 
-- The demo guest list is 256 real Coinbase Verified Account holders pulled from EAS on Base, plus a few synthetic test addresses (listed in `deployments/preview.json`) because the team doesn't control a verified address. A production list would cover all ~726,000 attestations, which fits the depth-20 tree.
+- The demo guest list is 256 real Coinbase Verified Account holders pulled from EAS on Base. It also has 1,000 demo passes (`src/demo-pass.ts`): throwaway testnet keys from a public seed, so judges without a verified wallet can try the flow. Each pass stamps once. Demo passes exist only on testnet. A production list would cover all ~726,000 attestations and no demo passes, which fits the depth-20 tree.
 - The guest list is published by Lobby. Anyone can rebuild it from EAS with `npm run snapshot` and compare roots, but the contract doesn't read EAS itself.
 - Coinbase lets one person verify up to 3 addresses, so one person can hold up to 3 stamps.
 - A room that hands out a code can recognise that code's claim. Other rooms and observers can't link it.
@@ -124,7 +133,7 @@ See `deployments/preview.json`.
 - On-device proving is single-threaded today: about 10 minutes for a stamp and about 50 seconds per quest. A wallet's prover is faster but sees the secret, so the app lets the person choose.
 - Reward addresses are public. Use a fresh address to keep quest income apart from your main wallet.
 
-## Run it
+## Run and test it
 
 Needs Node 22, Docker (for the proof server) and Compact 0.36.1.
 
@@ -134,7 +143,7 @@ npm run compile          # contracts -> contracts/managed
 npm test                 # simulator tests
 npm run proof-server     # local proof server on :6300
 npm run wallet:new && npm run dust   # operator wallet; fund it from the Preview faucet first
-npm run deploy -- --extra 0xYourTestAddress
+npm run deploy -- --extra 0xYourTestAddress    # deploys Humans and both rooms, funds the rooms
 npm run sponsor          # fee sponsor and room checks on :8787 (needs ROOM_SEED_*, FRONT_ROW_PHRASE)
 VITE_SPONSOR_URL=http://localhost:8787 npm run web:build && npx vite preview --config frontend/vite.config.ts
 npm run e2e:browser      # drives the real app in Chromium with a test wallet

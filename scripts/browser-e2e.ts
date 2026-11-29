@@ -25,7 +25,7 @@ const account = privateKeyToAccount(evm.key);
 const shots = arg('--shots', 'logs');
 // The member secret normally lives in the page's localStorage; the harness keeps it between runs.
 const secretFile = `${arg('--evm', '.demo-evm-3.json')}.secret`;
-const savedSecret = existsSync(secretFile) ? JSON.parse(readFileSync(secretFile, 'utf8')).s : null;
+const savedSecret = process.argv.includes('--demo-pass') ? null : existsSync(secretFile) ? JSON.parse(readFileSync(secretFile, 'utf8')).s : null;
 
 const U = await startWallet('C');
 const s: any = await U.wallet.waitForSyncedState();
@@ -121,7 +121,8 @@ try {
   await page.waitForTimeout(1500);
   const already = await page.getByRole('heading', { name: "You're stamped" }).isVisible();
   if (!already) {
-    await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
+    if (process.argv.includes('--demo-pass')) await page.getByRole('button', { name: /Use a demo pass/ }).click();
+    else await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
     await page.locator('#enroll-mode').selectOption(prover).catch(() => {});
     await page.getByRole('button', { name: 'Get stamped' }).click();
     await waitLog(/Stamp sent/i, 40 * 60_000);

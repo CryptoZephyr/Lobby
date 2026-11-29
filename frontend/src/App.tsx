@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState, useCallback } from 'react';
 import { listWallets, connectWallet, readLedgers, runCall, hp, ap, SPONSOR_URL, type Deployment, type MidnightWallet, type ProverMode } from './chain';
 import { Snapshot, enrollMessage, sigArgs, id32, hex, fromHex, rootHex } from '../../src/identity.js';
 import { Icon, Logo, StampMark } from './icons';
+import { privateKeyToAccount } from 'viem/accounts';
+import { DEMO_PASSES, demoKey, demoAddress } from '../../src/demo-pass.js';
+import { addrBytes } from '../../src/identity.js';
 
 type Ledgers = Awaited<ReturnType<typeof readLedgers>>;
 type Line = { t: string; msg: string; kind?: 'ok' | 'err' };
@@ -39,6 +42,7 @@ export default function App() {
   const [wallets, setWallets] = useState(listWallets());
   const [w, setW] = useState<MidnightWallet>();
   const [evm, setEvm] = useState<string>();
+  const [demoIdx, setDemoIdx] = useState<number>();
   const [secret, setSecret] = useState<Uint8Array | undefined>(loadSecret());
   const [enrollMode, setEnrollMode] = useState<ProverMode>('wallet');
   const [mode, setMode] = useState<ProverMode>('device');
@@ -99,7 +103,18 @@ export default function App() {
     try { const c = await connectWallet(wallets[i], 'preview'); setW(c); say(`${c.name} connected.`, 'ok'); }
     catch (e) { say(`${wallets[i]?.name ?? 'Wallet'} didn't connect: ${errText(e)}`, 'err'); }
   }
+  // Demo guest pass: a throwaway testnet key that hasn't been stamped yet, signed with right here in the page.
+  function useDemoPass() {
+    if (!led) return say('Still reading Midnight. Try again in a moment.', 'err');
+    for (let tries = 0; tries < 60; tries++) {
+      const i = Math.floor(Math.random() * DEMO_PASSES);
+      const a = demoAddress(i);
+      if (!led.humans.enrollNullifiers.member(hp.enrollNullifierOf(addrBytes(a)))) { setDemoIdx(i); setEvm(a); say(`Demo pass #${i + 1} ready. It's a testnet stand-in for a Coinbase-verified wallet.`, 'ok'); return; }
+    }
+    say('All demo passes are taken. Use a Coinbase-verified wallet instead.', 'err');
+  }
   async function connectEvm() {
+    setDemoIdx(undefined);
     const eth = (window as any).ethereum;
     if (!eth) return say('No Ethereum wallet in this browser. Install MetaMask or Coinbase Wallet to get stamped.', 'err');
     try { const [a] = await eth.request({ method: 'eth_requestAccounts' }); setEvm(a); }
@@ -120,8 +135,10 @@ export default function App() {
       if (!secret) { store.set('lobby:userSecret', hex(s)); setSecret(s); }
       if (!snap.has(evm)) throw new Error("This Ethereum address isn't on the guest list");
       const msg = enrollMessage(s, d.humans);
-      say('Sign once in your Ethereum wallet. It never sees your Lobby stamp.');
-      const sig = await (window as any).ethereum.request({ method: 'personal_sign', params: ['0x' + hex(msg).slice(2), evm] });
+      say(demoIdx !== undefined ? 'Signing with your demo pass.' : 'Sign once in your Ethereum wallet. It never sees your Lobby stamp.');
+      const sig = demoIdx !== undefined
+        ? await privateKeyToAccount(demoKey(demoIdx)).signMessage({ message: { raw: msg } })
+        : await (window as any).ethereum.request({ method: 'personal_sign', params: ['0x' + hex(msg).slice(2), evm] });
       const { sig: rs, pk } = await sigArgs(sig, msg);
       const p = snap.path(evm);
       setChecking(true);
@@ -247,8 +264,11 @@ export default function App() {
                 <li className={w ? 'done' : ''}><span>Connect a Midnight wallet</span>
                   {w ? <Icon name="check" /> : wallets.length ? <button className="btn btn-line sm" type="button" onClick={() => connectMidnight(0)}>Connect {wallets[0].name}</button>
                     : <a className="btn btn-line sm" href="https://1am.xyz" target="_blank" rel="noreferrer">Get 1AM</a>}</li>
-                <li className={onList ? 'done' : ''}><span>Connect a Coinbase-verified Ethereum wallet</span>
-                  {onList ? <Icon name="check" /> : <button className="btn btn-line sm" type="button" onClick={connectEvm}>{evm ? 'Try another' : 'Connect Ethereum wallet'}</button>}</li>
+                <li className={onList ? 'done' : ''}><span>{demoIdx !== undefined ? `Demo guest pass #${demoIdx + 1} (testnet)` : 'Connect a Coinbase-verified Ethereum wallet'}</span>
+                  {onList ? <Icon name="check" /> : <span className="row">
+                    <button className="btn btn-line sm" type="button" onClick={connectEvm}>{evm ? 'Try another' : 'Connect Ethereum wallet'}</button>
+                    <button className="btn btn-line sm" type="button" onClick={useDemoPass} disabled={!led}>{led ? 'No verified wallet? Use a demo pass' : 'Loading demo passes…'}</button>
+                  </span>}</li>
                 <li className={stamped ? 'done' : ''}><span>Sign once, then wait about a minute</span></li>
               </ol>
               <button className="btn btn-carpet wide" type="button" disabled={!w || !onList || !!busy} onClick={getStamped}>
