@@ -267,7 +267,7 @@ export default function App() {
                 <li className={onList ? 'done' : ''}><span>{demoIdx !== undefined ? `Demo guest pass #${demoIdx + 1} (testnet)` : 'Connect a Coinbase-verified Ethereum wallet'}</span>
                   {onList ? <Icon name="check" /> : <span className="row">
                     <button className="btn btn-line sm" type="button" onClick={connectEvm}>{evm ? 'Try another' : 'Connect Ethereum wallet'}</button>
-                    <button className="btn btn-line sm" type="button" onClick={useDemoPass}>No verified wallet? Use a demo pass</button>
+                    <button className="btn btn-line sm" type="button" onClick={useDemoPass} disabled={!led}>{led ? 'No verified wallet? Use a demo pass' : 'Loading demo passes…'}</button>
                   </span>}</li>
                 <li className={stamped ? 'done' : ''}><span>Sign once, then wait about a minute</span></li>
               </ol>
