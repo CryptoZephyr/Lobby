@@ -73,13 +73,29 @@ const batchOf = (name: string) => {
   return (r.batch ??= new CodeBatch(r.seed, r.quest, ROOM_SIZE));
 };
 const GH_REPO = process.env['ROOM_GITHUB_REPO'] ?? 'CryptoZephyr/lobby';
+// GitHub's API allows 60 anonymous calls an hour per IP, and hosting IPs are shared, so a token
+// (GITHUB_TOKEN, read-only) is used when set, and the public stargazers page is the fallback.
 async function hasStarred(user: string) {
+  const token = process.env['GITHUB_TOKEN'];
+  const headers: Record<string, string> = { 'user-agent': 'lobby-room', accept: 'application/vnd.github+json', ...(token ? { authorization: `Bearer ${token}` } : {}) };
   for (let page = 1; page <= 20; page++) {
-    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/stargazers?per_page=100&page=${page}`, { headers: { 'user-agent': 'lobby-room', accept: 'application/vnd.github+json' } });
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/stargazers?per_page=100&page=${page}`, { headers });
+    if (r.status === 403 || r.status === 429) return hasStarredHtml(user);
     if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
     const list: any[] = await r.json();
-    if (list.some((s) => String(s.login).toLowerCase() === user.toLowerCase())) return true;
+    if (list.some((x) => String(x.login).toLowerCase() === user.toLowerCase())) return true;
     if (list.length < 100) return false;
+  }
+  return false;
+}
+async function hasStarredHtml(user: string) {
+  for (let page = 1; page <= 20; page++) {
+    const r = await fetch(`https://github.com/${GH_REPO}/stargazers?page=${page}`, { headers: { 'user-agent': 'Mozilla/5.0 lobby-room' } });
+    if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+    const html = await r.text();
+    const logins = [...html.matchAll(/data-hovercard-type="user"[^>]*href="\/([A-Za-z0-9-]+)"|href="\/([A-Za-z0-9-]+)"[^>]*data-hovercard-type="user"/g)].map((m) => (m[1] ?? m[2]).toLowerCase());
+    if (logins.includes(user.toLowerCase())) return true;
+    if (logins.length === 0 || !/rel="next"|>Next</.test(html)) return false;
   }
   return false;
 }
