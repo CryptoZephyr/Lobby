@@ -27,8 +27,8 @@ const viewFromHash = (): View => { const h = location.hash.slice(1) as View; ret
 /** The rooms. A and B are the two quest apps on chain. */
 const ROOMS = {
   A: { slug: 'builders' as const, name: 'Builders', quest: 'Star Lobby on GitHub', field: 'Your GitHub username', placeholder: 'octocat',
-    how: ['Open github.com/CryptoZephyr/lobby and press Star.', 'Enter your GitHub username below and press Check.', 'Claim. Your proof shows you are stamped and hold this room’s code. Nothing else.'],
-    link: 'https://github.com/CryptoZephyr/lobby' },
+    how: ['Open github.com/CryptoZephyr/Lobby and press Star.', 'Enter your GitHub username below and press Check.', 'Claim. Your proof shows you are stamped and hold this room’s code. Nothing else.'],
+    link: 'https://github.com/CryptoZephyr/Lobby' },
   B: { slug: 'front-row' as const, name: 'Front Row', quest: 'Catch the passphrase', field: 'Tonight’s passphrase', placeholder: 'the words from the demo',
     how: ['Watch Lobby’s demo video or catch a live demo. The passphrase is shown on screen.', 'Enter it below and press Check.', 'Claim. One reward per real person, however many times the phrase is shared.'],
     link: '' },
@@ -444,7 +444,7 @@ export default function App() {
         <div className="wrap foot-in">
           <p className="foot-big">Real people only.<br />No names at the door.</p>
           <p>Lobby runs on Midnight. Proofs are made with zero-knowledge, and rooms only ever see a fresh code.</p>
-          <p className="fine">Midnight Preview testnet, test funds only. <a href="https://github.com/CryptoZephyr/lobby" target="_blank" rel="noreferrer">Source code</a>{d ? <> · Lobby contract <span className="mono">{short(d.humans)}</span></> : null}</p>
+          <p className="fine">Midnight Preview testnet, test funds only. <a href="https://github.com/CryptoZephyr/Lobby" target="_blank" rel="noreferrer">Source code</a>{d ? <> · Lobby contract <span className="mono">{short(d.humans)}</span></> : null}</p>
         </div>
       </footer>
     </>

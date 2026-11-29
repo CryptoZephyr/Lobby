@@ -72,7 +72,7 @@ const batchOf = (name: string) => {
   if (!r?.seed || !r.quest) return undefined;
   return (r.batch ??= new CodeBatch(r.seed, r.quest, ROOM_SIZE));
 };
-const GH_REPO = process.env['ROOM_GITHUB_REPO'] ?? 'CryptoZephyr/lobby';
+const GH_REPO = process.env['ROOM_GITHUB_REPO'] ?? 'CryptoZephyr/Lobby';
 // GitHub's API allows 60 anonymous calls an hour per IP, and hosting IPs are shared, so a token
 // (GITHUB_TOKEN, read-only) is used when set, and the public stargazers page is the fallback.
 async function hasStarred(user: string) {
