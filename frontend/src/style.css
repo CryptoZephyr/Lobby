@@ -61,7 +61,7 @@ h3 { font-size: 16px; font-weight: 700; margin-top: 8px; }
 /* header */
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-block: 16px; flex-wrap: wrap; }
 .lockup { display: inline-flex; align-items: center; gap: 10px; font: 900 30px/1 var(--f-sign); text-transform: uppercase; letter-spacing: .02em; text-decoration: none; min-height: 44px; }
-.logo { width: 34px; height: 34px; color: var(--carpet); }
+.logo { width: 30px; height: 34px; color: var(--carpet); }
 .top-right { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pill { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); font-size: 14px; font-weight: 600; text-decoration: none; }
 .pill.on .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }

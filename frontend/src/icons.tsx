@@ -1,12 +1,12 @@
-// Lobby's marks. Stroke icons in currentColor; the logo is an open door inside a stamp ring.
+// Lobby's marks. Stroke icons in currentColor; the logo is the L mark.
 type Name = 'stamp' | 'unstamped' | 'uv' | 'check';
 
 export function Logo() {
+  // Two chamfered pieces that make an L. Drawn from the brand mark, filled with the current colour.
   return (
-    <svg viewBox="0 0 40 40" aria-hidden="true" className="logo">
-      <circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" strokeWidth="3" />
-      <path d="M14 10v20h13" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="square" />
-      <path d="M14 10l7 3v14l-7 3" fill="currentColor" opacity=".35" />
+    <svg viewBox="0 0 285 320" aria-hidden="true" className="logo">
+      <polygon fill="currentColor" points="71,0 71,250 285,250 215,320 0,320 0,69" />
+      <polygon fill="currentColor" points="215,0 215,109 285,109 215,179 143,179 143,69" />
     </svg>
   );
 }
