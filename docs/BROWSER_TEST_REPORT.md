@@ -36,10 +36,18 @@ could finish on the test host:
    kernel then OOM-kills the process at `pp.prove` (exit 137, ~1.4 GB RSS) with only ~1.9 GB free.
    The host's own runtime and language servers reserve roughly half of the 3.9 GB RAM.
 
-All three paths fail at the same place: the zkir proof needs more memory than this host can give
-after the runtime's own processes. This is a hardware limit, not a defect in the Lobby circuits or
-frontend. The circuits pass 22 of 22 simulator tests, and an earlier live Preview run recorded a
-124 s stamp and a 234 s sponsored quest in `docs/PROGRESS.md`.
+4. Hosted prover at 1AM ProofStation (`https://api-preview.1am.xyz`). Its `/check` and `/prove`
+   endpoints answer without an API key on Preview, so no local key load is needed. But `/prove`
+   requires a `prover-key[v7](ir-source[v3-generic])` payload, while the deployment's mirrored
+   artifacts are 285 MB v9 zkir keys. The native prover answers 500 on the v9 key. Converting
+   v9 to the v7 format needs 1AM's CLI or wallet extension, neither available here. The browser
+   also crashes if its own `keyMaterial` is left unstubbed, so this run used a local build with
+   the key lookup stubbed (see the `__LobbyStubKeys` branch in `src/local-prover.ts`).
+
+All paths fail at the same place: a valid proof needs either more memory than this host can give,
+or a key format this host cannot produce. This is a hardware and tooling limit, not a defect in the
+Lobby circuits or frontend. The circuits pass 22 of 22 simulator tests, and an earlier live Preview
+run recorded a 124 s stamp and a 234 s sponsored quest in `docs/PROGRESS.md`.
 
 ## Reproduce on a host with Docker
 
