@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs';
 import pino from 'pino';
 import { connect } from './lab.js';
 import { sponsor } from './sponsor-fee.js';
+import { CodeBatch, voucherToJson } from '../src/codes.js';
 import { NETWORK_ID, CONFIG } from './net.js';
 
 const d = JSON.parse(readFileSync(new URL(`../deployments/${NETWORK_ID}.json`, import.meta.url), 'utf8'));
@@ -59,6 +60,57 @@ app.get('/health', async (_q, r) => {
   const st: any = await op.wallet.waitForSyncedState().catch(() => undefined);
   r.json({ ok: !!st, startedAt, contracts: [...allowed], dustAvailable: st ? String(st.dust.balance(new Date())) : null });
 });
+// Rooms: each checks that a person really did the action, then hands out that person's one-time code.
+// Only each batch's Merkle root is on chain; the seeds stay on this server (ROOM_SEED_* env vars).
+const ROOM_SIZE = 4096;
+const rooms: Record<string, { quest: string; seed?: string; batch?: CodeBatch }> = {
+  builders: { quest: d.quests?.A?.id, seed: process.env['ROOM_SEED_BUILDERS'] },
+  'front-row': { quest: d.quests?.B?.id, seed: process.env['ROOM_SEED_FRONTROW'] },
+};
+const batchOf = (name: string) => {
+  const r = rooms[name];
+  if (!r?.seed || !r.quest) return undefined;
+  return (r.batch ??= new CodeBatch(r.seed, r.quest, ROOM_SIZE));
+};
+const GH_REPO = process.env['ROOM_GITHUB_REPO'] ?? 'CryptoZephyr/lobby';
+async function hasStarred(user: string) {
+  for (let page = 1; page <= 20; page++) {
+    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/stargazers?per_page=100&page=${page}`, { headers: { 'user-agent': 'lobby-room', accept: 'application/vnd.github+json' } });
+    if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
+    const list: any[] = await r.json();
+    if (list.some((s) => String(s.login).toLowerCase() === user.toLowerCase())) return true;
+    if (list.length < 100) return false;
+  }
+  return false;
+}
+const roomHits = new Map<string, number[]>();
+const roomLimited = (ip: string) => {
+  const now = Date.now(); const recent = (roomHits.get(ip) ?? []).filter((t) => now - t < 3_600_000);
+  if (recent.length >= 60) return true; recent.push(now); roomHits.set(ip, recent); return false;
+};
+app.post('/rooms/builders/check', async (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '?').split(',')[0].trim();
+  if (roomLimited(ip)) return res.status(429).json({ error: 'Too many checks. Try again in an hour.' });
+  const user = String(req.body?.github ?? '').trim().replace(/^@/, '');
+  if (!/^[A-Za-z0-9-]{1,39}$/.test(user)) return res.status(400).json({ error: "That doesn't look like a GitHub username." });
+  const batch = batchOf('builders'); if (!batch) return res.status(503).json({ error: 'This room is closed right now.' });
+  try {
+    if (!(await hasStarred(user))) return res.status(403).json({ error: `${user} hasn't starred ${GH_REPO} yet. Star it, then check again.` });
+    res.json({ room: 'builders', voucher: voucherToJson(batch.voucherFor(`gh:${user}`)) });
+  } catch (e: any) { res.status(502).json({ error: `Couldn't reach GitHub: ${String(e?.message ?? e).slice(0, 120)}` }); }
+});
+app.post('/rooms/front-row/check', (req, res) => {
+  const ip = String(req.headers['x-forwarded-for'] ?? req.socket.remoteAddress ?? '?').split(',')[0].trim();
+  if (roomLimited(ip)) return res.status(429).json({ error: 'Too many checks. Try again in an hour.' });
+  const phrase = String(req.body?.phrase ?? '').trim().toLowerCase();
+  const nonce = String(req.body?.nonce ?? '');
+  const expected = (process.env['FRONT_ROW_PHRASE'] ?? '').trim().toLowerCase();
+  if (!/^[0-9a-f]{32,64}$/.test(nonce)) return res.status(400).json({ error: 'Bad request.' });
+  const batch = batchOf('front-row'); if (!batch || !expected) return res.status(503).json({ error: 'This room is closed right now.' });
+  if (phrase !== expected) return res.status(403).json({ error: "That's not tonight's passphrase." });
+  res.json({ room: 'front-row', voucher: voucherToJson(batch.voucherFor(`fr:${nonce}`)) });
+});
+
 app.post('/sponsor', async (req, res) => {
   if (!op) return res.status(503).json({ error: syncError ? 'sponsor wallet failed to start' : 'sponsor is warming up, try again in a minute' });
   const wallet = op;

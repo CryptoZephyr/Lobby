@@ -1,20 +1,20 @@
 {
   "network": "preview",
-  "humans": "48eca4a1e3955035f387a4f1c6e6194d0143bff1b384955efed30a07119a98b4",
-  "appA": "715b655117646b8d4c19594f9ffcccbe9aec567fe002ac292b2bd19eceb47526",
-  "appB": "0ff926a978f4c26957273cd275e37eb73f4cf7276c25106a2781a8745cf98070",
+  "humans": "c8c6a77982015819964b93a3c2fcadd2548191251a0babffbb49330527941058",
+  "appA": "f1a9417e40ec09781a6676482787e9e4e48e3c1b582d741cf0d439acf459f10e",
+  "appB": "a8a33fd7c71f37ffb6e6a91376924e97baca8b3f9be0ccd64848e7772d8ccc00",
   "snapshotRoot": "0x08ef26e65f9d710cb5c2cddb5c3d2bf50380b869c3beceebd2e0659e3af28017",
   "rewardColor": "0000000000000000000000000000000000000000000000000000000000000000",
   "quests": {
     "A": {
-      "id": "swap-once",
+      "id": "star-lobby",
       "reward": "1000000",
-      "max": "20"
+      "max": "50"
     },
     "B": {
-      "id": "join-the-guild",
+      "id": "front-row",
       "reward": "500000",
-      "max": "20"
+      "max": "50"
     },
     "syntheticSnapshotAddresses": [
       "0x8b5f077171A7631f274C85e8bF3506B66D6fe197",
@@ -23,5 +23,5 @@
       "0x8932ada4Dc904f62610bEF66337f5b51Dc60F559"
     ]
   },
-  "at": "2026-11-28T20:59:38.477Z"
+  "at": "2026-11-29T00:41:02.733Z"
 }

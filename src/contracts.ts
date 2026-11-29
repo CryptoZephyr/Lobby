@@ -12,24 +12,10 @@ export const zkPath = (name: 'humans' | 'questapp') => path.resolve(here, '..', 
 /** Humans private state. adminSecret only on the operator's machine, userSecret only on the user's. */
 export type HumansPS = { adminSecret?: Uint8Array; userSecret?: Uint8Array };
 /** QuestApp private state. path is the user's Merkle path into the Humans enrolled tree. */
-export type AppPS = { ownerSecret?: Uint8Array; userSecret?: Uint8Array; path?: unknown };
+export type AppPS = { ownerSecret?: Uint8Array; userSecret?: Uint8Array; path?: unknown; voucher?: { code: bigint; siblings: bigint[]; isRight: boolean[] } };
 
-const need = (v: Uint8Array | undefined, n: string) => {
-  if (!v) throw new Error(`no ${n} in private state`);
-  return v;
-};
-export const humansWitnesses = {
-  adminSecret: ({ privateState }: any) => [privateState, need(privateState.adminSecret, 'adminSecret')],
-  userSecret: ({ privateState }: any) => [privateState, need(privateState.userSecret, 'userSecret')],
-};
-export const appWitnesses = {
-  ownerSecret: ({ privateState }: any) => [privateState, need(privateState.ownerSecret, 'ownerSecret')],
-  userSecret: humansWitnesses.userSecret,
-  memberPath: ({ privateState }: any) => {
-    if (!privateState.path) throw new Error('no member path in private state');
-    return [privateState, privateState.path];
-  },
-};
+import { humansWitnesses, appWitnesses } from './witnesses.js';
+export { humansWitnesses, appWitnesses };
 
 export const CompiledHumans = CompiledContract.make('Humans', humansModule.Contract).pipe(
   CompiledContract.withWitnesses(humansWitnesses as any),

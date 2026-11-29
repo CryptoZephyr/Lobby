@@ -2,7 +2,7 @@ node_modules/
 .env
 .wallet-cache/
 midnight-level-db/
-**/managed/
+**/managed/*/keys/
 logs/
 *.log
 dist/
@@ -18,3 +18,7 @@ frontend/dist/
 .demo-evm-3.json
 .demo-evm-*.json
 *.secret
+!contracts/managed/
+contracts/managed/*/keys/
+contracts/managed/*/zkir/
+contracts/managed/*/compiler/
