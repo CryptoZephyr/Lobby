@@ -3,7 +3,7 @@
 The token is injected by the session proxy; locally, set VERCEL_TOKEN. Usage: python3 scripts/deploy-vercel.py"""
 import hashlib, json, os, sys, urllib.request
 TEAM = os.environ.get('VERCEL_TEAM', 'team_I0JgGbMbG5Q01D1yUiYVqtjb')
-NAME = os.environ.get('VERCEL_PROJECT', 'quest-layer')
+NAME = os.environ.get('VERCEL_PROJECT', 'lobbyhq')
 TOKEN = os.environ.get('VERCEL_TOKEN', 'proxy-injected')
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'frontend', 'dist')
 

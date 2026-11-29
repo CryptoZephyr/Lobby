@@ -63,7 +63,7 @@ await page.exposeFunction('__mn', async (method: string, payload: any) => {
   }
   throw new Error(`unknown ${method}`);
 });
-if (savedSecret) await page.addInitScript(`localStorage.setItem('questlayer:userSecret', ${JSON.stringify(savedSecret)})`);
+if (savedSecret) await page.addInitScript(`localStorage.setItem('lobby:userSecret', ${JSON.stringify(savedSecret)})`);
 // Passed as a string: tsx would inject __name helpers into a function, which do not exist in the page.
 await page.addInitScript(`(() => {
   const addr = ${JSON.stringify(evm.address)};
@@ -101,12 +101,12 @@ await page.route('https://indexer.preview.midnight.network/**', async (route: an
   return route.abort().catch(() => {});
 });
 const t0 = Date.now();
-const logText = () => page.locator('.log').innerText();
+const logText = () => page.locator('.desk').innerText();
 const waitLog = async (re: RegExp, ms: number) => {
   const end = Date.now() + ms;
   while (Date.now() < end) {
     const t = await logText(); if (re.test(t)) return t;
-    const errs = await page.locator('.log .err').allInnerTexts();
+    const errs = await page.locator('.desk .err').allInnerTexts();
     if (errs.length) throw new Error(`page reported: ${errs[0]}`);
     await page.waitForTimeout(2000);
   }
@@ -115,24 +115,24 @@ const waitLog = async (re: RegExp, ms: number) => {
 let ok = true;
 try {
   await page.goto(siteUrl);
-  await page.getByText('Verified humans').waitFor();
+  await page.getByText('Stamped guests').waitFor();
   await page.getByRole('button', { name: /Connect Test wallet/ }).click();
   await page.getByRole('button', { name: /Connect Ethereum wallet/ }).click();
   await page.locator('select').first().selectOption(prover);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: `${shots}/e2e-1-connected.png` });
-  const already = await page.getByText("You're enrolled on this device.").isVisible();
-  if (!already) await page.getByRole('button', { name: 'Enroll' }).click();
-  if (!already) await waitLog(/enrollment sent/i, 40 * 60_000);
-  await page.getByText("You're enrolled on this device.").waitFor({ timeout: 300_000 });
-  writeFileSync(secretFile, JSON.stringify({ s: await page.evaluate(() => localStorage.getItem('questlayer:userSecret')) }), { mode: 0o600 });
+  const already = await page.getByText("You're stamped", { exact: true }).isVisible();
+  if (!already) await page.getByRole('button', { name: 'Get stamped' }).click();
+  if (!already) await waitLog(/Stamp sent/i, 40 * 60_000);
+  await page.getByText("You're stamped", { exact: true }).waitFor({ timeout: 300_000 });
+  writeFileSync(secretFile, JSON.stringify({ s: await page.evaluate(() => localStorage.getItem('lobby:userSecret')) }), { mode: 0o600 });
   await page.screenshot({ path: `${shots}/e2e-2-enrolled.png` });
   console.log(`enrolled after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   await page.locator('select').nth(1).selectOption(questProver);
-  const open = page.locator('.quest').filter({ has: page.getByRole('button', { name: 'Complete quest' }) }).first();
-  await open.getByRole('button', { name: 'Complete quest' }).click();
-  await waitLog(/quest sent/i, 20 * 60_000);
-  await page.waitForFunction(() => document.querySelectorAll('.quest .pill.ok').length >= 2, null, { timeout: 300_000 });
+  const open = page.locator('.qrow').filter({ has: page.getByRole('button', { name: 'Do it' }) }).first();
+  await open.getByRole('button', { name: 'Do it' }).click();
+  await waitLog(/checked your stamp/i, 20 * 60_000);
+  await page.waitForFunction(() => document.querySelectorAll('.qrow.done').length >= 2, null, { timeout: 300_000 });
   await page.screenshot({ path: `${shots}/e2e-3-quest.png`, fullPage: true });
   console.log(`quest done after ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } catch (e: any) {
