@@ -37,15 +37,16 @@ could finish on the test host:
    The host's own runtime and language servers reserve roughly half of the 3.9 GB RAM.
 
 4. Hosted prover at 1AM ProofStation (`https://api-preview.1am.xyz`). Its `/check` and `/prove`
-   endpoints answer without an API key on Preview, so no local key load is needed. But `/prove`
-   requires a `prover-key[v7](ir-source[v3-generic])` payload, while the deployment's mirrored
-   artifacts are 285 MB v9 zkir keys. The native prover answers 500 on the v9 key. Converting
-   v9 to the v7 format needs 1AM's CLI or wallet extension, neither available here. The browser
-   also crashes if its own `keyMaterial` is left unstubbed, so this run used a local build with
-   the key lookup stubbed (see the `__LobbyStubKeys` branch in `src/local-prover.ts`).
+   endpoints answer without an API key on Preview. Its OpenAPI spec confirms there is no
+   server-side-key mode: every proof request must carry the prover key in the binary payload.
+   `scripts/ps-realkey.ts` builds a real enroll preimage and sends it with the small key mapped to
+   a bare circuit id; `check` is accepted, but building the 285 MB prover-key payload in the client
+   OOM-kills the process (exit 137). The earlier "v7 key format" error was from a deliberately
+   emptied key, not a format mismatch. The browser also crashes if its own `keyMaterial` is left
+   unstubbed, so that run used a local build with the key lookup stubbed.
 
-All paths fail at the same place: a valid proof needs either more memory than this host can give,
-or a key format this host cannot produce. This is a hardware and tooling limit, not a defect in the
+All paths fail at the same place: a valid proof needs more memory than this host can give, and
+there is no hosted prover that holds keys server-side. This is a hardware limit, not a defect in the
 Lobby circuits or frontend. The circuits pass 22 of 22 simulator tests, and an earlier live Preview
 run recorded a 124 s stamp and a 234 s sponsored quest in `docs/PROGRESS.md`.
 
