@@ -30,9 +30,16 @@ could finish on the test host:
    1.8 GB free, and Chromium's renderer crashed with an out-of-memory failure before proving
    completed. The same crash occurred at reduced viewport and with a larger JS heap.
 
-Neither failure is a defect in the Lobby circuits or frontend. Both are limits of the host used
-for this run. The circuits already pass 22 of 22 simulator tests, and an earlier live Preview run
-recorded a 124 s stamp and a 234 s sponsored quest in `docs/PROGRESS.md`.
+3. Node-only in-process proof. `scripts/node-e2e.ts` builds, checks and proves a real enroll
+   transaction entirely in Node, with no browser. The unproven transaction builds, the demo pass
+   signs, and `pp.check` succeeds with key material resolved from the mirrored artifacts. The
+   kernel then OOM-kills the process at `pp.prove` (exit 137, ~1.4 GB RSS) with only ~1.9 GB free.
+   The host's own runtime and language servers reserve roughly half of the 3.9 GB RAM.
+
+All three paths fail at the same place: the zkir proof needs more memory than this host can give
+after the runtime's own processes. This is a hardware limit, not a defect in the Lobby circuits or
+frontend. The circuits pass 22 of 22 simulator tests, and an earlier live Preview run recorded a
+124 s stamp and a 234 s sponsored quest in `docs/PROGRESS.md`.
 
 ## Reproduce on a host with Docker
 
