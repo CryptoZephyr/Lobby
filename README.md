@@ -152,6 +152,11 @@ node scripts/responsive-check.cjs   # phone, tablet and desktop checks
 
 To stamp with your own wallet on the demo, add your address with `npm run add-address -- 0xYourAddress`. It publishes a new guest-list root, and older roots stay valid.
 
+## Progress and roadmap
+
+- [Wave 3 progress](docs/PROGRESS.md)
+- [Roadmap](ROADMAP.md)
+
 ## License
 
 Apache-2.0.
