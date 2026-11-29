@@ -6,6 +6,8 @@ Lobby is a front desk for quests on Midnight. You prove one time that you're a r
 
 Live app: **https://lobbyhq.vercel.app** (Midnight Preview, test funds only)
 
+Demo video: **https://youtu.be/qqp7_89KKQw**
+
 ## A guided tour
 
 ![How Lobby works in three steps](docs/diagrams/flow.svg)
